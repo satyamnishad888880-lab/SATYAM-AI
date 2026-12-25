@@ -78,14 +78,17 @@ class ChatService:
         return row["content"]
 
     def complete(self, user_id: str, key: str, lease: str, conversation_id: UUID, answer: str):
-        saved = self.client.table("chat_messages").insert({"conversation_id": str(conversation_id),
-            "user_id": user_id, "role": "assistant", "content": answer}).select("id").execute()
-        if not saved.data:
-            raise RuntimeError("Assistant message persistence failed")
-        assistant_id = saved.data[0]["id"]
-        updated = self.client.table("chat_idempotency").update({"status": "completed", "response_ref": assistant_id}) \
-            .eq("user_id", user_id).eq("key", key).eq("status", "processing").eq("created_at", lease).select("key").execute()
-        if not updated.data:
+        # One PostgreSQL transaction locks and validates the lease, inserts the
+        # assistant message, and marks the idempotency row completed. A reclaimed
+        # lease causes the RPC to fail before any assistant-message write occurs.
+        result = self.client.rpc("complete_chat_request", {
+            "p_user_id": user_id,
+            "p_key": key,
+            "p_lease": lease,
+            "p_conversation_id": str(conversation_id),
+            "p_answer": answer,
+        }).execute()
+        if not result.data:
             raise RuntimeError("Lease expired before completion; stale worker was fenced")
 
     def fail(self, user_id: str, key: str, lease: str):
