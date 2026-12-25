@@ -1,10 +1,11 @@
 import { BrainCircuit, ShieldCheck } from "lucide-react";
+import { translate as t } from "../lib/i18n.js";
 
-export default function MemoryPanel() {
+export default function MemoryPanel({ language = "en" }) {
   return <section>
-    <div className="eyebrow">PERSONAL CONTEXT</div><h1>Memory center</h1>
-    <p className="lead">Memory is user-controlled, reviewable and stored securely after integration.</p>
-    <div className="memory-card"><BrainCircuit size={26}/><div><strong>Memory integration pending</strong><p>No long-term memories are being written from this frontend. Conversation context will be handled by the authenticated backend after its review.</p></div></div>
-    <div className="privacy-note"><ShieldCheck size={18}/><span>Explicit consent before saving long-term personal details.</span></div>
+    <div className="eyebrow">{t(language,"personalContext")}</div><h1>{t(language,"memoryTitle")}</h1>
+    <p className="lead">{t(language,"memoryLead")}</p>
+    <div className="memory-card"><BrainCircuit size={26}/><div><strong>{t(language,"memoryPending")}</strong><p>{t(language,"memoryDescription")}</p></div></div>
+    <div className="privacy-note"><ShieldCheck size={18}/><span>{t(language,"consent")}</span></div>
   </section>;
 }
