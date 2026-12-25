@@ -56,7 +56,7 @@ export default function Chat({ byokKey, setByokKey, responseStyle, setResponseSt
       const normalized = toApiError(caught);
       setMessages(current => current.map(item => item.id === request.assistantId ? { ...item, streaming: false } : item));
       if (normalized.code === "ABORTED" || controller.signal.aborted) {
-        setNotice("{t(language,"generationStopped")}");
+        setNotice(t(language,"generationStopped"));
       } else {
         setError(normalized);
       }
@@ -88,7 +88,7 @@ export default function Chat({ byokKey, setByokKey, responseStyle, setResponseSt
   const stop = () => abortRef.current?.abort();
   const speakLatest = () => {
     const latest = [...messages].reverse().find(item => item.role === "assistant" && item.content);
-    if (!latest || !speakText(latest.content, { voiceProfile })) setNotice("{t(language,"speechUnavailable")}");
+    if (!latest || !speakText(latest.content, { voiceProfile })) setNotice(t(language,"speechUnavailable"));
   };
 
   return <section className="chat-panel">
