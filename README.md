@@ -61,7 +61,8 @@ The frontend personality guidance lives in `src/lib/personality.js`; it is not a
 
 ## Optional BYOK (bring your own API key)
 - The chat header key button accepts an optional provider API key. If no key is supplied, the backend uses its configured server-side `LLM_API_KEY`.
-- The key is held only in the mounted chat component's React memory and is cleared on page reload/sign-out; it is not written to localStorage, sessionStorage, cookies, a database, or the frontend build bundle.
+- The key is saved in this browser profile's localStorage so it survives reloads/reopens; Settings and the chat-header key control can replace or clear it. It is never written to the application database, chat JSON, URL, or frontend build bundle.
+- localStorage is device/browser storage, not a secure secret vault: anyone with access to the unlocked browser profile, and successful same-origin XSS, may be able to read it. Use a trusted HTTPS origin, protect the device, and clear the key on shared devices.
 - For each chat request, the browser sends the key over HTTPS in the `X-Satyam-Provider-Key` request header, never in the JSON body or URL. The backend uses it only for that provider call and does not persist or application-log it. The key is not returned in SSE responses or error messages.
 - The optional BYOK header does not replace or weaken the required Supabase `Authorization: Bearer` header. Chat content remains ephemeral and is not written to chat tables.
 - BYOK uses the backend's configured OpenAI-compatible `LLM_BASE_URL` and `LLM_MODEL`; it changes the credential, not the provider endpoint/model. Use only a trusted HTTPS deployment. Infrastructure/proxy access logs should be configured not to record the custom key header.
