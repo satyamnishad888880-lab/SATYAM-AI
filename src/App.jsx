@@ -40,9 +40,15 @@ function Dashboard({ user }) {
   useEffect(() => { try { window.localStorage.setItem("satyam-ai-language", appLanguage); } catch {} }, [appLanguage]);
   useEffect(() => {
     const root = document.documentElement;
-    const systemDark = window.matchMedia?.("(prefers-color-scheme: dark)").matches;
-    root.dataset.theme = theme === "system" ? (systemDark ? "dark" : "light") : theme;
+    const media = window.matchMedia?.("(prefers-color-scheme: dark)");
+    const applyTheme = () => {
+      root.dataset.theme = theme === "system" ? (media?.matches ? "dark" : "light") : theme;
+    };
+    applyTheme();
+    media?.addEventListener?.("change", applyTheme);
     root.style.fontSize = `${16 * textScale}px`;
+    document.body.style.zoom = String(textScale);
+    return () => media?.removeEventListener?.("change", applyTheme);
   }, [theme, textScale]);
   const triggerHaptic = () => { if (haptics && typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(12); };
   const useSkill = (prompt) => { setPendingSkill(prompt); setPage("Chat"); };
