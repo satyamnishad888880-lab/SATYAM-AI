@@ -20,6 +20,7 @@ export default function Chat() {
   const [error, setError] = useState(null);
   const [notice, setNotice] = useState("");
   const [lastRequest, setLastRequest] = useState(null);
+  const [responseStyle, setResponseStyle] = useState("adaptive");
   const abortRef = useRef(null);
   const bottomRef = useRef(null);
 
@@ -66,6 +67,7 @@ export default function Chat() {
       conversationId,
       message,
       attachments,
+      responseStyle,
       assistantId: makeId()
     };
     setLastRequest(request);
@@ -87,7 +89,7 @@ export default function Chat() {
 
   return <section className="chat-panel">
     <div className="section-heading"><div><div className="eyebrow">CONVERSATION</div><h1>Talk to SATYAM</h1><p>Ephemeral session · messages are not saved.</p></div>
-      <button className="secondary-btn" onClick={() => { if (!busy) { setConversationId(makeId()); setMessages([{id:"welcome",role:"assistant",content:SATYAM_IDENTITY}]); setLastRequest(null); setError(null); setNotice(""); } }}>New chat</button>
+      <div className="chat-header-actions"><label className="style-chip">VIBE <select aria-label="Optional response style" value={responseStyle} onChange={event => setResponseStyle(event.target.value)}><option value="adaptive">Adaptive · default</option><option value="concise">Quick & simple</option><option value="detailed">More detailed</option><option value="technical">Technical</option></select></label><button className="secondary-btn" onClick={() => { if (!busy) { setConversationId(makeId()); setMessages([{id:"welcome",role:"assistant",content:SATYAM_IDENTITY}]); setLastRequest(null); setError(null); setNotice(""); } }}>New chat</button></div>
     </div>
     <div className="chat-window" aria-live="polite">
       {messages.map(message => <Message key={message.id} message={message}/>)}
