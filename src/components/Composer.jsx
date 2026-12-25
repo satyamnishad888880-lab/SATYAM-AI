@@ -1,7 +1,8 @@
 import {useEffect,useRef,useState} from "react";
 import {Mic,Paperclip,Send,Square,X} from "lucide-react";
 import {createSpeechRecognition} from "../lib/voice.js";
-import {readAttachment} from "../lib/files.js";\nimport { translate as t } from "../lib/i18n.js";
+import {readAttachment} from "../lib/files.js";
+import { translate as t } from "../lib/i18n.js";
 export default function Composer({onSend,onStop,busy,onNotice,initialDraft,onInitialDraftConsumed,language="en"}){
  const [draft,setDraft]=useState("");const [listening,setListening]=useState(false);const [attachment,setAttachment]=useState(null);const fileRef=useRef(null);const recognitionRef=useRef(null);
  useEffect(()=>{if(initialDraft){setDraft(initialDraft);onInitialDraftConsumed?.();}},[initialDraft]);
