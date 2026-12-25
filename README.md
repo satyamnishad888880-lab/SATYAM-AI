@@ -58,3 +58,10 @@ The frontend personality guidance lives in `src/lib/personality.js`; it is not a
 - Set frontend `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, and optionally `VITE_AUTH_REDIRECT_URL` (defaults to the current origin). Add the redirect URL to the Supabase Auth URL allow-list and configure the email template to include the six-digit `{{ .Token }}` code as well as its confirmation link.
 - For a native Android WebView wrapper, register the chosen callback scheme/host in the Android intent filter and forward the full callback URL to the WebView. This repository currently contains no Android manifest or native wrapper, so native APK intent-filter wiring must be completed in that wrapper; browser/WebView PKCE callback handling is implemented here.
 - Chat remains ephemeral: messages live in React memory only. The chat API continues to require a verified Supabase bearer token.
+
+## Optional BYOK (bring your own API key)
+- The chat header key button accepts an optional provider API key. If no key is supplied, the backend uses its configured server-side `LLM_API_KEY`.
+- The key is held only in the mounted chat component's React memory and is cleared on page reload/sign-out; it is not written to localStorage, sessionStorage, cookies, a database, or the frontend build bundle.
+- For each chat request, the browser sends the key over HTTPS in the `X-Satyam-Provider-Key` request header, never in the JSON body or URL. The backend uses it only for that provider call and does not persist or application-log it. The key is not returned in SSE responses or error messages.
+- The optional BYOK header does not replace or weaken the required Supabase `Authorization: Bearer` header. Chat content remains ephemeral and is not written to chat tables.
+- BYOK uses the backend's configured OpenAI-compatible `LLM_BASE_URL` and `LLM_MODEL`; it changes the credential, not the provider endpoint/model. Use only a trusted HTTPS deployment. Infrastructure/proxy access logs should be configured not to record the custom key header.
