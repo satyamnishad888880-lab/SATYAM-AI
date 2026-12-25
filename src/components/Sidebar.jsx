@@ -1,4 +1,5 @@
-import { AudioLines, BrainCircuit, Bot, LayoutDashboard, MessageSquare, X, LockKeyhole, Settings2 } from "lucide-react";\nimport { translate as t } from "../lib/i18n.js";
+import { AudioLines, BrainCircuit, Bot, LayoutDashboard, MessageSquare, X, LockKeyhole, Settings2 } from "lucide-react";
+import { translate as t } from "../lib/i18n.js";
 
 const nav = [
   { label: "Overview", icon: LayoutDashboard }, { label: "Chat", icon: MessageSquare },
