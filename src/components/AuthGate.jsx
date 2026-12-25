@@ -1,10 +1,11 @@
 import { useState } from "react";
+import { Capacitor } from "@capacitor/core";
 import { Mail, ArrowLeft, ShieldCheck, Sparkles } from "lucide-react";
 import { supabase, isSupabaseConfigured } from "../lib/supabase.js";
 import { SATYAM_IDENTITY } from "../lib/personality.js";
 import { translate as t } from "../lib/i18n.js";
 
-const redirectTo = (typeof window !== "undefined" && window.Capacitor?.isNativePlatform?.())\n  ? "satyamai://login-callback"\n  : (import.meta.env.VITE_AUTH_REDIRECT_URL || (typeof window !== "undefined" ? window.location.origin : undefined));
+const redirectTo = (Capacitor.isNativePlatform())\n  ? "satyamai://login-callback"\n  : (import.meta.env.VITE_AUTH_REDIRECT_URL || (typeof window !== "undefined" ? window.location.origin : undefined));
 
 export default function AuthGate() {
   const language = (() => { try { return window.localStorage.getItem("satyam-ai-language") || "en"; } catch { return "en"; } })();
