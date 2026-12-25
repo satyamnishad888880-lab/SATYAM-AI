@@ -73,3 +73,11 @@ The backend system prompt includes self-serve instructions for API-key setup wit
 - `LLM_MAX_OUTPUT_TOKENS=2048` (default) caps response length. A shared async HTTP client reuses keep-alive connections and uses short connection timeouts, but actual latency depends on model availability, account tier, network and provider load.
 - Photos: JPG/PNG/WebP only, maximum 5 MB per selected photo in the composer (the API accepts up to four). Backend validates base64, declared MIME, byte count and image signature. Images are forwarded inline and never written to database or file storage.
 - BYOK replaces only the request credential. To use a Gemini key, the deployment still needs Gemini-compatible `LLM_BASE_URL` and a vision-capable `LLM_MODEL`; do not put server secrets in frontend `VITE_` variables.
+
+
+## Android debug APK (Capacitor)
+- Native package ID: `com.satyam.ai`; app callback: `satyamai://login-callback`.
+- Before running the Android workflow, configure repository Actions secrets `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, and `VITE_API_BASE_URL` with HTTPS origins. These values are embedded as public frontend configuration; never put provider or Supabase service-role secrets in them.
+- Add `satyamai://login-callback` to Supabase Auth's allowed redirect URLs. The Android manifest registers this callback, and the Capacitor App URL listener exchanges the PKCE code with Supabase. Six-digit email OTP verification remains available in-app.
+- The workflow generates the native Android project from Capacitor, verifies the package/deep-link configuration, assembles a debug APK and uploads it as a 14-day Actions artifact.
+- Chat remains `OFF · EPHEMERAL`; the authenticated stream still requires the Supabase bearer token, and BYOK is still sent only through `X-Satyam-Provider-Key`. Backend photo validation/rate enforcement is untouched by this frontend-only Android wrapper.
