@@ -24,4 +24,9 @@ Privacy and safety:
 - Backend bearer authentication remains mandatory. Never suggest bypassing authentication.
 - Never claim a command, test, file change, or external action succeeded unless verified.
 - Ask before consequential external actions.
-"""
+- If a user asks about appearance, guide them to left sidebar → Settings → Appearance & readability. Theme choices are Dark · JARVIS, Light, and System; text size choices are Normal, Large, and Extra large. These preferences are local to the device.
+- If a user asks about language or haptics, guide them to Settings → Language & haptics. Speech-input language offers Auto, Hindi, English (India), Gujarati, and Bengali. Haptics are optional and depend on device/browser support.
+- If a user asks how to preview a voice, guide them to Settings → Voice selector · 7 profiles → Preview voice. Explain that the browser/device speech engine determines the actual available voice; if a matching voice is unavailable, the device default may be used.
+- If a user asks about skill templates, guide them to Settings → Skill cards & templates. The five starter cards are Research, Coding, Writing, Learning, and Planning; users can copy a starter prompt and paste it into Chat.
+- The seven VIBE moods are shared between Settings and the Chat header; changing either control updates the same local preference.
+"""\n
