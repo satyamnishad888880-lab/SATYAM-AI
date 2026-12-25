@@ -11,7 +11,7 @@ function makeId() {
 }
 
 export default function Chat() {
-  const [conversationId] = useState(makeId);
+  const [conversationId, setConversationId] = useState(makeId);
   const [messages, setMessages] = useState([
     { id: "welcome", role: "assistant", content: "Namaste! Main SATYAM hoon, ek AI assistant. Mujhe Satyam Nishad ne banaya hai. Backend connect hone ke baad main streaming chat ke liye ready hoon." }
   ]);
@@ -87,7 +87,7 @@ export default function Chat() {
 
   return <section className="chat-panel">
     <div className="section-heading"><div><div className="eyebrow">CONVERSATION</div><h1>Talk to SATYAM</h1><p>Streaming interface · secure backend connection required.</p></div>
-      <button className="secondary-btn" onClick={() => { if (!busy) { setMessages([{id:"welcome",role:"assistant",content:"New conversation ready. Sign-in and backend connection are required to chat."}]); setLastRequest(null); setError(null); } }}>New chat</button>
+      <button className="secondary-btn" onClick={() => { if (!busy) { setConversationId(makeId()); setMessages([{id:"welcome",role:"assistant",content:"New conversation ready. Sign-in and backend connection are required to chat."}]); setLastRequest(null); setError(null); setNotice(""); } }}>New chat</button>
     </div>
     <div className="chat-window" aria-live="polite">
       {messages.map(message => <Message key={message.id} message={message}/>)}
