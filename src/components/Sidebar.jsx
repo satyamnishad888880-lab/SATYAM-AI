@@ -1,8 +1,9 @@
-import { AudioLines, BrainCircuit, Bot, LayoutDashboard, MessageSquare, X, LockKeyhole } from "lucide-react";
+import { AudioLines, BrainCircuit, Bot, LayoutDashboard, MessageSquare, X, LockKeyhole, Settings2 } from "lucide-react";
 
 const nav = [
   { label: "Overview", icon: LayoutDashboard }, { label: "Chat", icon: MessageSquare },
-  { label: "Agents", icon: Bot }, { label: "Memory", icon: BrainCircuit }
+  { label: "Agents", icon: Bot }, { label: "Memory", icon: BrainCircuit },
+  { label: "Settings", icon: Settings2 }
 ];
 
 export default function Sidebar({ page, setPage, mobileNav, setMobileNav }) {

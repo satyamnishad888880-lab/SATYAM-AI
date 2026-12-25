@@ -46,6 +46,25 @@ def test_body_user_id_is_not_a_chat_schema_field():
         "user_id": "attacker-controlled-id",
     })
     assert not hasattr(payload, "user_id")
+    assert payload.response_style == "adaptive"
+
+
+def test_optional_response_style_is_validated():
+    payload = ChatRequest.model_validate({
+        "conversation_id": str(uuid4()),
+        "message": "Explain this simply",
+        "response_style": "concise",
+    })
+    assert payload.response_style == "concise"
+    for style in ("focused", "playful", "flirty"):
+        styled = ChatRequest.model_validate({"conversation_id": str(uuid4()), "message": "Use this vibe", "response_style": style})
+        assert styled.response_style == style
+    with pytest.raises(Exception):
+        ChatRequest.model_validate({
+            "conversation_id": str(uuid4()),
+            "message": "Hello",
+            "response_style": "invented",
+        })
 
 
 def test_request_hash_is_stable():

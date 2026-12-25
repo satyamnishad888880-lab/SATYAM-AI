@@ -1,7 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import AuthGate from "./components/AuthGate.jsx";
+import { satyamAuth } from "./lib/auth.js";
 import { Activity, Bot, ChevronRight, CircleHelp, Code2, Cpu, Globe2, LockKeyhole, Menu, MessageSquare, Settings2, ShieldCheck, Sparkles, Wifi } from "lucide-react";
 import Sidebar from "./components/Sidebar.jsx";
 import Chat from "./components/Chat.jsx";
+import Settings from "./components/Settings.jsx";
 import MemoryPanel from "./components/MemoryPanel.jsx";
 import { SATYAM_IDENTITY } from "./lib/personality.js";
 
@@ -13,7 +16,21 @@ const agents = [
 ];
 
 export default function App() {
-  const [page,setPage] = useState("Overview");
+  const [authState, setAuthState] = useState({ loading: true, session: null });
+  useEffect(() => satyamAuth.onAuthStateChange(({ session }) => setAuthState({ loading: false, session })), []);
+  if (authState.loading) return <div className="auth-loading"><span className="auth-spinner"/> Checking secure session…</div>;
+  if (!authState.session) return <AuthGate />;
+  return <Dashboard />;
+}
+
+function Dashboard() {
+  const [page,setPage] = useState("Chat");
+  const [byokKey, setByokKey] = useState(() => { try { return window.localStorage.getItem("satyam-ai-provider-key") || ""; } catch { return ""; } });
+  useEffect(() => { try { if (byokKey) window.localStorage.setItem("satyam-ai-provider-key", byokKey); else window.localStorage.removeItem("satyam-ai-provider-key"); } catch { /* Storage may be disabled; memory key remains usable. */ } }, [byokKey]);
+  const [responseStyle, setResponseStyle] = useState(() => { try { return window.localStorage.getItem("satyam-ai-response-style") || "adaptive"; } catch { return "adaptive"; } });
+  const [voiceProfile, setVoiceProfile] = useState(() => { try { return window.localStorage.getItem("satyam-ai-voice-profile") || "auto"; } catch { return "auto"; } });
+  useEffect(() => { try { window.localStorage.setItem("satyam-ai-response-style", responseStyle); } catch { /* Preference remains available for this app session. */ } }, [responseStyle]);
+  useEffect(() => { try { window.localStorage.setItem("satyam-ai-voice-profile", voiceProfile); } catch { /* Preference remains available for this app session. */ } }, [voiceProfile]);
   const [mobileNav,setMobileNav] = useState(false);
   return <div className="app-shell">
     <Sidebar page={page} setPage={setPage} mobileNav={mobileNav} setMobileNav={setMobileNav}/>
@@ -25,7 +42,8 @@ export default function App() {
       </header>
       <div className="content">
         {page==="Overview" && <Overview onNavigate={setPage}/>}
-        {page==="Chat" && <Chat/>}
+        {page==="Chat" && <Chat byokKey={byokKey} setByokKey={setByokKey} responseStyle={responseStyle} setResponseStyle={setResponseStyle} voiceProfile={voiceProfile}/>}
+        {page==="Settings" && <Settings byokKey={byokKey} setByokKey={setByokKey} responseStyle={responseStyle} setResponseStyle={setResponseStyle} voiceProfile={voiceProfile} setVoiceProfile={setVoiceProfile}/>}
         {page==="Agents" && <section><div className="eyebrow">INTELLIGENCE LAYER</div><h1>Specialist agents</h1><p className="lead">One central assistant. Focused capabilities; execution remains disabled until backend integration.</p><div className="agent-grid">{agents.map(agent=><AgentCard key={agent.name} agent={agent}/>)}</div></section>}
         {page==="Memory" && <MemoryPanel/>}
       </div>
