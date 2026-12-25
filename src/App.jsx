@@ -7,6 +7,7 @@ import Chat from "./components/Chat.jsx";
 import Settings from "./components/Settings.jsx";
 import MemoryPanel from "./components/MemoryPanel.jsx";
 import { SATYAM_IDENTITY } from "./lib/personality.js";
+import { translate as t } from "./lib/i18n.js";
 
 const agents = [
   { name:"Research Agent", desc:"Web research and source summaries", icon:Globe2, status:"Planned", tone:"cyan" },
@@ -57,26 +58,26 @@ function Dashboard({ user }) {
   useEffect(() => { try { window.localStorage.setItem("satyam-ai-voice-profile", voiceProfile); } catch { /* Preference remains available for this app session. */ } }, [voiceProfile]);
   const [mobileNav,setMobileNav] = useState(false);
   return <div className="app-shell">
-    <Sidebar page={page} setPage={setPage} mobileNav={mobileNav} setMobileNav={setMobileNav}/>
+    <Sidebar page={page} setPage={setPage} mobileNav={mobileNav} setMobileNav={setMobileNav} language={appLanguage}/>
     <main className="main-area">
       <header className="topbar">
         <button className="icon-btn mobile-menu" onClick={()=>setMobileNav(true)} aria-label="Open menu"><Menu/></button>
         <div className="breadcrumb">SATYAM AI <ChevronRight size={14}/> <span>{page}</span></div>
-        <div className="top-actions"><span className="secure-label"><ShieldCheck size={14}/> PRIVATE WORKSPACE</span><div className="top-avatar">S</div></div>
+        <div className="top-actions"><span className="secure-label"><ShieldCheck size={14}/> {t(appLanguage,"privateWorkspace")}</span><div className="top-avatar">S</div></div>
       </header>
       <div className="content">
-        {page==="Overview" && <Overview onNavigate={setPage}/>}
-        {page==="Chat" && <Chat byokKey={byokKey} setByokKey={setByokKey} responseStyle={responseStyle} setResponseStyle={setResponseStyle} voiceProfile={voiceProfile} initialDraft={pendingSkill} onInitialDraftConsumed={()=>setPendingSkill("")} haptics={haptics}/> }
+        {page==="Overview" && <Overview onNavigate={setPage} language={appLanguage}/>}
+        {page==="Chat" && <Chat byokKey={byokKey} setByokKey={setByokKey} responseStyle={responseStyle} setResponseStyle={setResponseStyle} voiceProfile={voiceProfile} initialDraft={pendingSkill} onInitialDraftConsumed={()=>setPendingSkill("")} haptics={haptics} language={appLanguage}/> }
         {page==="Settings" && <Settings user={user} byokKey={byokKey} setByokKey={setByokKey} responseStyle={responseStyle} setResponseStyle={setResponseStyle} voiceProfile={voiceProfile} setVoiceProfile={setVoiceProfile} theme={theme} setTheme={setTheme} textScale={textScale} setTextScale={setTextScale} haptics={haptics} setHaptics={setHaptics} appLanguage={appLanguage} setAppLanguage={setAppLanguage} onUseSkill={useSkill} onHaptic={triggerHaptic}/>}
         {page==="Agents" && <section><div className="eyebrow">INTELLIGENCE LAYER</div><h1>Specialist agents</h1><p className="lead">One central assistant. Focused capabilities; execution remains disabled until backend integration.</p><div className="agent-grid">{agents.map(agent=><AgentCard key={agent.name} agent={agent}/>)}</div></section>}
-        {page==="Memory" && <MemoryPanel/>}
+        {page==="Memory" && <MemoryPanel language={appLanguage}/>}
       </div>
       <footer className="footer"><span>© 2026 SATYAM AI</span><span><span className="status-dot amber"/> Frontend · backend integration pending</span><span>BUILD 0.2.0</span></footer>
     </main>
   </div>;
 }
 
-function Overview({onNavigate}) {
+function Overview({onNavigate,language="en"}) {
   return <section className="overview">
     <div className="hero"><div className="hero-copy"><div className="eyebrow"><span className="status-dot green"/> PERSONAL AI SYSTEM</div>
       <h1>Good to see you.<br/><em>I'm SATYAM.</em></h1><p>“{SATYAM_IDENTITY}”</p>
