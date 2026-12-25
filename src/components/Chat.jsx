@@ -95,7 +95,7 @@ export default function Chat() {
     </div>
     {error && <div className="error-panel" role="alert"><AlertCircle size={17}/><div><strong>{error.message}</strong><small>{error.code}{error.status ? ` · HTTP ${error.status}` : ""}</small></div>
       {error.retryable && <button className="secondary-btn" onClick={retry} disabled={busy}><RotateCcw size={14}/> Retry</button>}</div>}
-    {notice && <div className="chat-notice">{notice}</div>}
+    {notice && <div className="chat-notice">{notice}{notice.toLowerCase().includes("stopped") && lastRequest && <button className="retry-inline" onClick={retry} disabled={busy}><RotateCcw size={12}/> Retry same request</button>}</div>}
     <Composer onSend={send} onStop={stop} busy={busy} onNotice={setNotice}/>
     <div className="composer-foot"><span>Bearer auth + Idempotency-Key required</span><button className="voice-btn" onClick={speakLatest}><Volume2 size={14}/> Speak latest</button></div>
   </section>;
