@@ -15,8 +15,8 @@ def test_chat_stream_is_authenticated_and_ephemeral(monkeypatch):
     settings.cache_clear()
     main = importlib.import_module("app.main")
 
-    async def fake_stream_completion(message):
-        yield f"echo: {message}"
+    async def fake_stream_completion(message, response_style="adaptive"):
+        yield f"echo: {message} [{response_style}]"
 
     monkeypatch.setattr(main, "stream_completion", fake_stream_completion)
     main.app.dependency_overrides[main.require_user] = lambda: {"user_id": str(uuid4())}
@@ -27,10 +27,11 @@ def test_chat_stream_is_authenticated_and_ephemeral(monkeypatch):
             "conversation_id": str(uuid4()),
             "message": "ephemeral hello",
             "attachments": [],
+            "response_style": "concise",
         }
         response = client.post("/api/v1/chat/stream", json=payload)
         assert response.status_code == 200
-        assert "echo: ephemeral hello" in response.text
+        assert "echo: ephemeral hello [concise]" in response.text
         assert "[DONE]" in response.text
         assert "idempotency-key" not in response.request.headers
 
