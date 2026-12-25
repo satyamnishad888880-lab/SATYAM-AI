@@ -4,6 +4,7 @@ import { satyamAuth } from "./lib/auth.js";
 import { Activity, Bot, ChevronRight, CircleHelp, Code2, Cpu, Globe2, LockKeyhole, Menu, MessageSquare, Settings2, ShieldCheck, Sparkles, Wifi } from "lucide-react";
 import Sidebar from "./components/Sidebar.jsx";
 import Chat from "./components/Chat.jsx";
+import Settings from "./components/Settings.jsx";
 import MemoryPanel from "./components/MemoryPanel.jsx";
 import { SATYAM_IDENTITY } from "./lib/personality.js";
 
@@ -24,6 +25,8 @@ export default function App() {
 
 function Dashboard() {
   const [page,setPage] = useState("Chat");
+  const [byokKey, setByokKey] = useState(() => { try { return window.localStorage.getItem("satyam-ai-provider-key") || ""; } catch { return ""; } });
+  useEffect(() => { try { if (byokKey) window.localStorage.setItem("satyam-ai-provider-key", byokKey); else window.localStorage.removeItem("satyam-ai-provider-key"); } catch { /* Storage may be disabled; memory key remains usable. */ } }, [byokKey]);
   const [mobileNav,setMobileNav] = useState(false);
   return <div className="app-shell">
     <Sidebar page={page} setPage={setPage} mobileNav={mobileNav} setMobileNav={setMobileNav}/>
@@ -35,7 +38,8 @@ function Dashboard() {
       </header>
       <div className="content">
         {page==="Overview" && <Overview onNavigate={setPage}/>}
-        {page==="Chat" && <Chat/>}
+        {page==="Chat" && <Chat byokKey={byokKey} setByokKey={setByokKey}/>}
+        {page==="Settings" && <Settings byokKey={byokKey} setByokKey={setByokKey}/>}
         {page==="Agents" && <section><div className="eyebrow">INTELLIGENCE LAYER</div><h1>Specialist agents</h1><p className="lead">One central assistant. Focused capabilities; execution remains disabled until backend integration.</p><div className="agent-grid">{agents.map(agent=><AgentCard key={agent.name} agent={agent}/>)}</div></section>}
         {page==="Memory" && <MemoryPanel/>}
       </div>

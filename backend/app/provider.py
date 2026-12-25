@@ -11,6 +11,9 @@ async def stream_completion(message: str, response_style: str = "adaptive", api_
         "concise": "Prefer short, simple explanations and define jargon briefly.",
         "detailed": "Give fuller explanations with useful steps and examples.",
         "technical": "Use precise technical language, structured reasoning, and relevant implementation detail.",
+        "focused": "Be clear, calm, direct and task-focused. Prioritize the answer and avoid unnecessary banter.",
+        "playful": "Use witty, upbeat, playful banter where it fits, while keeping explanations clear and respectful.",
+        "flirty": "Use light, respectful, non-explicit flirtatious banter only if the user clearly invites or reciprocates it; otherwise stay warm and neutral.",
     }.get(response_style, "Use a clear, smart, adaptable default style.")
     payload = {"model": s.llm_model, "stream": True, "messages": [
         {"role": "system", "content": SYSTEM_PROMPT + "\n\nOptional response-style preference (user-selected): " + style_guidance},

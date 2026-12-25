@@ -56,6 +56,9 @@ def test_optional_response_style_is_validated():
         "response_style": "concise",
     })
     assert payload.response_style == "concise"
+    for style in ("focused", "playful", "flirty"):
+        styled = ChatRequest.model_validate({"conversation_id": str(uuid4()), "message": "Use this vibe", "response_style": style})
+        assert styled.response_style == style
     with pytest.raises(Exception):
         ChatRequest.model_validate({
             "conversation_id": str(uuid4()),
