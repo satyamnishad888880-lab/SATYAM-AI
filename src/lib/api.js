@@ -55,7 +55,7 @@ async function authorizedStreamRequest({ url, body, signal }) {
 }
 
 export async function* streamChat({
-  conversationId, message, attachments = [], signal
+  conversationId, message, attachments = [], responseStyle = "adaptive", signal
 }) {
   if (!API_BASE) throw new Error("Backend URL is not configured. Set VITE_API_BASE_URL.");
 
@@ -63,7 +63,7 @@ export async function* streamChat({
   try {
     response = await authorizedStreamRequest({
       url: API_BASE + "/api/v1/chat/stream",
-      body: { conversation_id: conversationId, message, attachments },
+      body: { conversation_id: conversationId, message, attachments, response_style: responseStyle },
       signal
     });
   } catch (error) {
