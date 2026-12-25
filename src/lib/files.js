@@ -1,23 +1,4 @@
-const MAX_FILE_BYTES = 10 * 1024 * 1024;
-const ALLOWED = new Set([
-  "text/plain", "text/markdown", "text/csv", "application/json",
-  "application/pdf", "text/javascript", "application/javascript",
-  "text/x-python", "text/html", "text/css"
-]);
-
-export function readAttachment(file) {
-  return new Promise((resolve, reject) => {
-    if (!file) return reject(new Error("Choose a file first."));
-    if (file.size > MAX_FILE_BYTES) return reject(new Error("Files must be 10 MB or smaller."));
-    if (!ALLOWED.has(file.type) && !/\.(txt|md|csv|json|pdf|js|jsx|ts|tsx|py|html|css)$/i.test(file.name)) {
-      return reject(new Error("This file type is not supported yet."));
-    }
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error("Could not read this file."));
-    reader.onload = () => resolve({
-      name: file.name, mime_type: file.type || "application/octet-stream",
-      size: file.size, content_base64: String(reader.result).split(",")[1] || ""
-    });
-    reader.readAsDataURL(file);
-  });
-}
+const MAX_IMAGE_BYTES=5*1024*1024;
+const IMAGE_TYPES=new Set(["image/jpeg","image/png","image/webp"]);
+const EXTENSION_MIME={jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",webp:"image/webp"};
+export function readAttachment(file){return new Promise((resolve,reject)=>{if(!file)return reject(new Error("Choose a photo first."));if(file.size<=0||file.size>MAX_IMAGE_BYTES)return reject(new Error("Photos must be between 1 byte and 5 MB."));const ext=file.name.split(".").pop()?.toLowerCase();const mime=file.type||EXTENSION_MIME[ext];if(!IMAGE_TYPES.has(mime))return reject(new Error("Attach a JPG, PNG, or WebP image."));const reader=new FileReader();reader.onerror=()=>reject(new Error("Could not read this photo."));reader.onload=()=>resolve({name:file.name,mime_type:mime,size:file.size,content_base64:String(reader.result).split(",")[1]||""});reader.readAsDataURL(file);});}

@@ -1,0 +1,10 @@
+from app.provider import build_chat_payload
+
+def test_build_chat_payload_encodes_inline_image_and_streams():
+ image=type("Image",(),{"mime_type":"image/png","content_base64":"aGVsbG8="})()
+ payload=build_chat_payload("Describe this","concise",[image],"gemini-3.8-flash",2048)
+ assert payload["model"]=="gemini-3.8-flash" and payload["stream"] is True and payload["max_tokens"]==2048
+ content=payload["messages"][1]["content"]
+ assert content[0]=={"type":"text","text":"Describe this"}
+ assert content[1]["type"]=="image_url"
+ assert content[1]["image_url"]["url"]=="data:image/png;base64,aGVsbG8="

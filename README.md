@@ -8,7 +8,7 @@ React + Vite frontend for SATYAM AI by Satyam Nishad.
 - Stop generation and retry support. Retry reuses the original idempotency key.
 - Conversation ID is retained for the active chat so the backend can load multi-turn context.
 - Voice input/output through browser speech APIs where supported.
-- File attachment validation and base64 preparation (10 MB limit; backend upload/storage is not connected).
+- Photo input for JPG, PNG, and WebP (5 MB each; up to four images per message), sent inline to a vision-capable model.
 - Centralized API error handling.
 - User-facing personality guidance uses neutral forms of address and keeps SATYAM clearly identified as an AI.
 
@@ -47,9 +47,9 @@ Expected SSE event types: `message_start`, `text_delta`, `tool_status`, `message
 The frontend expects an auth adapter at `globalThis.__SATYAM_AUTH__.getAccessToken()`. This is intentionally not wired to Supabase until the separate auth/RLS review. Without an authenticated session, chat will show a sign-in-required error rather than silently sending an unauthenticated request.
 
 ## Important integration status
-This branch contains frontend work only. No Supabase schema, RLS, backend code, provider configuration, secrets, or database migrations were changed. Multi-turn persistence and long-term memory require the separately reviewed backend/Supabase integration. File bytes are prepared in the browser request but no storage service or server-side file scanning has been connected yet.
+The chat endpoint is authenticated and stateless. Photo bytes are validated and forwarded inline to the configured model for that request only; there is no file upload, object-storage write, chat-table write, or database message persistence.
 
-The frontend personality guidance lives in `src/lib/personality.js`; it is not a server-side system prompt. The backend system prompt must be reviewed and updated separately during backend integration.
+The backend system prompt includes self-serve instructions for API-key setup without asking users to disclose secrets.
 
 
 ## Email-first sign-in (OTP + magic link)
@@ -66,3 +66,10 @@ The frontend personality guidance lives in `src/lib/personality.js`; it is not a
 - For each chat request, the browser sends the key over HTTPS in the `X-Satyam-Provider-Key` request header, never in the JSON body or URL. The backend uses it only for that provider call and does not persist or application-log it. The key is not returned in SSE responses or error messages.
 - The optional BYOK header does not replace or weaken the required Supabase `Authorization: Bearer` header. Chat content remains ephemeral and is not written to chat tables.
 - BYOK uses the backend's configured OpenAI-compatible `LLM_BASE_URL` and `LLM_MODEL`; it changes the credential, not the provider endpoint/model. Use only a trusted HTTPS deployment. Infrastructure/proxy access logs should be configured not to record the custom key header.
+
+
+## Gemini vision and low-latency streaming
+- Configure `LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta`, `LLM_MODEL=gemini-3.8-flash`, and a server-side Gemini `LLM_API_KEY` from Google AI Studio. Gemini's OpenAI-compatible Chat Completions endpoint supports SSE streaming and multimodal image input.
+- `LLM_MAX_OUTPUT_TOKENS=2048` (default) caps response length. Short connection timeouts and keep-alive settings reduce avoidable connection overhead, but actual latency depends on model availability, account tier, network and provider load.
+- Photos: JPG/PNG/WebP only, maximum 5 MB each and four per request. Backend validates base64, declared MIME, byte count and image signature. Images are forwarded inline and never written to database or file storage.
+- BYOK replaces only the request credential. To use a Gemini key, the deployment still needs Gemini-compatible `LLM_BASE_URL` and a vision-capable `LLM_MODEL`; do not put server secrets in frontend `VITE_` variables.
