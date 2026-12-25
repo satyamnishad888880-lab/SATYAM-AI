@@ -11,7 +11,7 @@ const VIBE_OPTIONS = [
 ];
 const LANGUAGES = [["en","English"],["hi","हिन्दी"],["gu","ગુજરાતી"],["bn","বাংলা"]];
 
-export default function Settings({ user, byokKey, setByokKey, responseStyle, setResponseStyle, voiceProfile, setVoiceProfile, theme, setTheme, textScale, setTextScale, haptics, setHaptics, appLanguage, setAppLanguage, onUseSkill, onHaptic, appLanguage = "en" }) {
+export default function Settings({ user, byokKey, setByokKey, responseStyle, setResponseStyle, voiceProfile, setVoiceProfile, theme, setTheme, textScale, setTextScale, haptics, setHaptics, appLanguage, setAppLanguage, onUseSkill, onHaptic }) {
   const [revealed, setRevealed] = useState(false);
   const [draft, setDraft] = useState(byokKey || "");
   useEffect(() => setDraft(byokKey || ""), [byokKey]);
@@ -72,11 +72,11 @@ export default function Settings({ user, byokKey, setByokKey, responseStyle, set
 
     <div className="settings-section-title"><div><div className="eyebrow">{t(appLanguage,"providerCredential")}</div><h2>{t(appLanguage,"apiByok")}</h2></div><span className="settings-section-icon"><KeyRound size={18}/></span></div>
     <div className="settings-card">
-      <div className="settings-card-heading"><div><div className="eyebrow">{t(appLanguage,"optionalKey")}</div><h2>{t(appLanguage,"providerApi")}</h2></div><span className={byokKey?"settings-status active":"settings-status"}>{byokKey?t(appLanguage,byokKey?"savedDevice":"notConfigured")}</span></div>
+      <div className="settings-card-heading"><div><div className="eyebrow">{t(appLanguage,"optionalKey")}</div><h2>{t(appLanguage,"providerApi")}</h2></div><span className={byokKey?"settings-status active":"settings-status"}>{byokKey ? t(appLanguage,"savedDevice") : t(appLanguage,"notConfigured")}</span></div>
       <p className="settings-description">{t(appLanguage,"byokDesc")}</p>
       <label className="key-input-label" htmlFor="settings-api-key">{t(appLanguage,"providerLabel")}</label>
       <div className="key-input-row"><input id="settings-api-key" className="key-input" type={revealed?"text":"password"} autoComplete="off" spellCheck="false" value={revealed?draft:(byokKey?"••••••••":"")} placeholder={t(appLanguage,"noKey")} onFocus={()=>{if(!revealed)setDraft(byokKey||"");}} onChange={event=>setDraft(event.target.value)} readOnly={!revealed}/>
-        <button className="key-reveal-btn" type="button" onClick={()=>{setDraft(byokKey||"");setRevealed(value=>!value);}} aria-label={revealed?"Hide API key":"Reveal or edit API key"}>{revealed?<EyeOff size={16}/>:<Eye size={16}/>}</button></div>
+        <button className="key-reveal-btn" type="button" onClick={()=>{setDraft(byokKey||"");setRevealed(value=>!value);}} aria-label={revealed?t(appLanguage,"hideKey"):t(appLanguage,"revealKey")}>{revealed?<EyeOff size={16}/>:<Eye size={16}/>}</button></div>
       <div className="key-security-note"><ShieldCheck size={14}/> {t(appLanguage,"masked")}</div>
       <div className="settings-actions"><button className="secondary-btn" onClick={clear} disabled={!byokKey}><Trash2 size={14}/> {t(appLanguage,"clearRevoke")}</button><button className="primary-btn" onClick={save} disabled={!revealed||!draft.trim()}>{t(appLanguage,"saveKey")}</button></div>
       <p className="settings-warning">{t(appLanguage,"storageWarning")}</p>
