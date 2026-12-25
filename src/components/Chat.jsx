@@ -11,7 +11,7 @@ function makeId() {
   return globalThis.crypto?.randomUUID?.() || "conv-" + Date.now() + "-" + Math.random().toString(36).slice(2);
 }
 
-export default function Chat({ byokKey, setByokKey }) {
+export default function Chat({ byokKey, setByokKey, responseStyle, setResponseStyle, voiceProfile }) {
   const [conversationId, setConversationId] = useState(makeId);
   const [messages, setMessages] = useState([
     { id: "welcome", role: "assistant", content: SATYAM_IDENTITY + " Backend connect hone ke baad main streaming chat ke liye ready hoon." }
@@ -20,7 +20,6 @@ export default function Chat({ byokKey, setByokKey }) {
   const [error, setError] = useState(null);
   const [notice, setNotice] = useState("");
   const [lastRequest, setLastRequest] = useState(null);
-  const [responseStyle, setResponseStyle] = useState("adaptive");
   const [keyDraft, setKeyDraft] = useState("");
   const [keyModalOpen, setKeyModalOpen] = useState(false);
   const [showKeyDraft, setShowKeyDraft] = useState(false);
@@ -87,7 +86,7 @@ export default function Chat({ byokKey, setByokKey }) {
   const stop = () => abortRef.current?.abort();
   const speakLatest = () => {
     const latest = [...messages].reverse().find(item => item.role === "assistant" && item.content);
-    if (!latest || !speakText(latest.content)) setNotice("Speech output is unavailable in this browser.");
+    if (!latest || !speakText(latest.content, { voiceProfile })) setNotice("Speech output is unavailable in this browser.");
   };
 
   return <section className="chat-panel">
