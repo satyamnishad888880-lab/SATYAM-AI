@@ -3,11 +3,17 @@ import httpx
 from app.core import settings
 from app.prompts import SYSTEM_PROMPT
 
-async def stream_completion(message: str):
+async def stream_completion(message: str, response_style: str = "adaptive"):
     s = settings()
     url = f"{s.llm_base_url.rstrip('/')}/chat/completions"
+    style_guidance = {
+        "adaptive": "Use a clear, smart, adaptable default style. Match the user’s demonstrated level and context.",
+        "concise": "Prefer short, simple explanations and define jargon briefly.",
+        "detailed": "Give fuller explanations with useful steps and examples.",
+        "technical": "Use precise technical language, structured reasoning, and relevant implementation detail.",
+    }.get(response_style, "Use a clear, smart, adaptable default style.")
     payload = {"model": s.llm_model, "stream": True, "messages": [
-        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "system", "content": SYSTEM_PROMPT + "\n\nOptional response-style preference (user-selected): " + style_guidance},
         {"role": "user", "content": message},
     ]}
     async with httpx.AsyncClient(timeout=httpx.Timeout(90, connect=15)) as client:
