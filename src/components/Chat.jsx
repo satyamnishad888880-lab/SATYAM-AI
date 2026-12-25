@@ -2,13 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { AlertCircle, RotateCcw, Volume2 } from "lucide-react";
 import Message from "./Message.jsx";
 import Composer from "./Composer.jsx";
-import { createIdempotencyKey, streamChat } from "../lib/api.js";
+import { streamChat } from "../lib/api.js";
 import { speakText } from "../lib/voice.js";
 import { toApiError } from "../lib/errors.js";
 import { SATYAM_IDENTITY } from "../lib/personality.js";
 
 function makeId() {
-  return globalThis.crypto?.randomUUID?.() || `conv-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  return globalThis.crypto?.randomUUID?.() || "conv-" + Date.now() + "-" + Math.random().toString(36).slice(2);
 }
 
 export default function Chat() {
@@ -51,7 +51,7 @@ export default function Chat() {
       const normalized = toApiError(caught);
       setMessages(current => current.map(item => item.id === request.assistantId ? { ...item, streaming: false } : item));
       if (normalized.code === "ABORTED" || controller.signal.aborted) {
-        setNotice("Generation stopped. You can retry the same request.");
+        setNotice("Generation stopped. You can retry the prompt.");
       } else {
         setError(normalized);
       }
@@ -66,7 +66,6 @@ export default function Chat() {
       conversationId,
       message,
       attachments,
-      idempotencyKey: createIdempotencyKey(),
       assistantId: makeId()
     };
     setLastRequest(request);
@@ -77,7 +76,7 @@ export default function Chat() {
   const retry = () => {
     if (!lastRequest || busy) return;
     setMessages(current => current.filter(item => item.id !== lastRequest.assistantId));
-    runRequest(lastRequest); // Reuses the same idempotency key for safe retry.
+    runRequest(lastRequest); // A retry is a new, non-deduplicated generation.
   };
 
   const stop = () => abortRef.current?.abort();
@@ -87,17 +86,17 @@ export default function Chat() {
   };
 
   return <section className="chat-panel">
-    <div className="section-heading"><div><div className="eyebrow">CONVERSATION</div><h1>Talk to SATYAM</h1><p>Streaming interface · secure backend connection required.</p></div>
+    <div className="section-heading"><div><div className="eyebrow">CONVERSATION</div><h1>Talk to SATYAM</h1><p>Ephemeral session · messages are not saved.</p></div>
       <button className="secondary-btn" onClick={() => { if (!busy) { setConversationId(makeId()); setMessages([{id:"welcome",role:"assistant",content:SATYAM_IDENTITY}]); setLastRequest(null); setError(null); setNotice(""); } }}>New chat</button>
     </div>
     <div className="chat-window" aria-live="polite">
       {messages.map(message => <Message key={message.id} message={message}/>)}
       <div ref={bottomRef}/>
     </div>
-    {error && <div className="error-panel" role="alert"><AlertCircle size={17}/><div><strong>{error.message}</strong><small>{error.code}{error.status ? ` · HTTP ${error.status}` : ""}</small></div>
+    {error && <div className="error-panel" role="alert"><AlertCircle size={17}/><div><strong>{error.message}</strong><small>{error.code}{error.status ? " · HTTP " + error.status : ""}</small></div>
       {error.retryable && <button className="secondary-btn" onClick={retry} disabled={busy}><RotateCcw size={14}/> Retry</button>}</div>}
-    {notice && <div className="chat-notice">{notice}{notice.toLowerCase().includes("stopped") && lastRequest && <button className="retry-inline" onClick={retry} disabled={busy}><RotateCcw size={12}/> Retry same request</button>}</div>}
+    {notice && <div className="chat-notice">{notice}{notice.toLowerCase().includes("stopped") && lastRequest && <button className="retry-inline" onClick={retry} disabled={busy}><RotateCcw size={12}/> Retry prompt</button>}</div>}
     <Composer onSend={send} onStop={stop} busy={busy} onNotice={setNotice}/>
-    <div className="composer-foot"><span>Bearer auth + Idempotency-Key required</span><button className="voice-btn" onClick={speakLatest}><Volume2 size={14}/> Speak latest</button></div>
+    <div className="composer-foot"><span>Ephemeral session · no chat history saved</span><button className="voice-btn" onClick={speakLatest}><Volume2 size={14}/> Speak latest</button></div>
   </section>;
 }
