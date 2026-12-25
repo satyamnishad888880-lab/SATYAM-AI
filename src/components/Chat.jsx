@@ -11,7 +11,7 @@ function makeId() {
   return globalThis.crypto?.randomUUID?.() || "conv-" + Date.now() + "-" + Math.random().toString(36).slice(2);
 }
 
-export default function Chat({ byokKey, setByokKey, responseStyle, setResponseStyle, voiceProfile }) {
+export default function Chat({ byokKey, setByokKey, responseStyle, setResponseStyle, voiceProfile, initialDraft, onInitialDraftConsumed, haptics }) {
   const [conversationId, setConversationId] = useState(makeId);
   const [messages, setMessages] = useState([
     { id: "welcome", role: "assistant", content: SATYAM_IDENTITY + " Backend connect hone ke baad main streaming chat ke liye ready hoon." }
@@ -50,6 +50,7 @@ export default function Chat({ byokKey, setByokKey, responseStyle, setResponseSt
         }
       }
       setMessages(current => current.map(item => item.id === request.assistantId ? { ...item, streaming: false } : item));
+      if (haptics && typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(18);
     } catch (caught) {
       const normalized = toApiError(caught);
       setMessages(current => current.map(item => item.id === request.assistantId ? { ...item, streaming: false } : item));
@@ -101,7 +102,7 @@ export default function Chat({ byokKey, setByokKey, responseStyle, setResponseSt
     {error && <div className="error-panel" role="alert"><AlertCircle size={17}/><div><strong>{error.message}</strong><small>{error.code}{error.status ? " · HTTP " + error.status : ""}</small></div>
       {error.retryable && <button className="secondary-btn" onClick={retry} disabled={busy}><RotateCcw size={14}/> Retry</button>}</div>}
     {notice && <div className="chat-notice">{notice}{notice.toLowerCase().includes("stopped") && lastRequest && <button className="retry-inline" onClick={retry} disabled={busy}><RotateCcw size={12}/> Retry prompt</button>}</div>}
-    <Composer onSend={send} onStop={stop} busy={busy} onNotice={setNotice}/>
+    <Composer onSend={send} onStop={stop} busy={busy} onNotice={setNotice} initialDraft={initialDraft} onInitialDraftConsumed={onInitialDraftConsumed}/>
     <div className="composer-foot"><span>Ephemeral session · no chat history saved</span><button className="voice-btn" onClick={speakLatest}><Volume2 size={14}/> Speak latest</button></div>
   </section>;
 }
