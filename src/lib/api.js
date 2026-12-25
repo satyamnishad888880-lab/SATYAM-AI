@@ -8,12 +8,7 @@ export async function getAccessToken() {
   return adapter.getAccessToken();
 }
 
-export function createIdempotencyKey() {
-  if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
-  return `sat-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-}
-
-async function authorizedStreamRequest({ url, body, idempotencyKey, signal }) {
+async function authorizedStreamRequest({ url, body, signal }) {
   const adapter = globalThis.__SATYAM_AUTH__;
   if (!adapter || typeof adapter.getAccessToken !== "function") {
     throw Object.assign(new Error("Supabase sign-in is not configured."), { code: "AUTH_REQUIRED" });
@@ -27,8 +22,7 @@ async function authorizedStreamRequest({ url, body, idempotencyKey, signal }) {
     headers: {
       "Content-Type": "application/json",
       "Accept": "text/event-stream",
-      "Authorization": `Bearer ${accessToken}`,
-      "Idempotency-Key": idempotencyKey
+      "Authorization": "Bearer " + accessToken
     },
     body: JSON.stringify(body),
     signal
@@ -41,7 +35,7 @@ async function authorizedStreamRequest({ url, body, idempotencyKey, signal }) {
       const refreshedToken = await adapter.refreshAccessToken();
       if (refreshedToken) {
         token = refreshedToken;
-        response = await send(token); // exactly one retry; same idempotency key
+        response = await send(token);
       }
     }
   } catch (error) {
@@ -61,17 +55,15 @@ async function authorizedStreamRequest({ url, body, idempotencyKey, signal }) {
 }
 
 export async function* streamChat({
-  conversationId, message, attachments = [], idempotencyKey, signal
+  conversationId, message, attachments = [], signal
 }) {
   if (!API_BASE) throw new Error("Backend URL is not configured. Set VITE_API_BASE_URL.");
-  if (!idempotencyKey) throw new Error("Missing idempotency key.");
 
   let response;
   try {
     response = await authorizedStreamRequest({
-      url: `${API_BASE}/api/v1/chat/stream`,
+      url: API_BASE + "/api/v1/chat/stream",
       body: { conversation_id: conversationId, message, attachments },
-      idempotencyKey,
       signal
     });
   } catch (error) {
