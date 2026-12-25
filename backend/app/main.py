@@ -1,5 +1,5 @@
 import json
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from app.core import require_user, settings
@@ -10,7 +10,7 @@ config = settings()
 app = FastAPI(title="SATYAM AI API", version="0.1.0")
 app.add_middleware(CORSMiddleware, allow_origins=config.allowed_origins, allow_credentials=True,
                    allow_methods=["GET", "POST", "OPTIONS"],
-                   allow_headers=["Authorization", "Content-Type", "Accept"])
+                   allow_headers=["Authorization", "Content-Type", "Accept", "X-Satyam-Provider-Key"])
 
 @app.get("/health")
 def health():
@@ -21,7 +21,10 @@ def sse(event: str, payload: dict):
 
 @app.post("/api/v1/chat/stream")
 async def chat_stream(body: ChatRequest,
+                      provider_key: str | None = Header(default=None, alias="X-Satyam-Provider-Key"),
                       identity: dict = Depends(require_user)):
+    if provider_key is not None and (not provider_key.strip() or len(provider_key) > 4096):
+        raise HTTPException(400, "Invalid provider key header")
     # Identity is verified by Supabase Auth. Chat content is never persisted.
     _user_id = identity["user_id"]
     if body.attachments:
@@ -29,7 +32,7 @@ async def chat_stream(body: ChatRequest,
 
     async def events():
         try:
-            async for delta in stream_completion(body.message, body.response_style):
+            async for delta in stream_completion(body.message, body.response_style, provider_key):
                 yield sse("delta", {"type": "delta", "delta": delta})
             yield sse("done", {"type": "done"})
             yield "data: [DONE]\n\n"
