@@ -10,7 +10,7 @@ React + Vite frontend for SATYAM AI by Satyam Nishad.
 - Voice input/output through browser speech APIs where supported.
 - File attachment validation and base64 preparation (10 MB limit; backend upload/storage is not connected).
 - Centralized API error handling.
-- User-facing personality guidance avoids the unwanted “madam” address and keeps SATYAM clearly identified as an AI.
+- User-facing personality guidance uses neutral forms of address and keeps SATYAM clearly identified as an AI.
 
 ## Run
 Install Node.js, then run:
