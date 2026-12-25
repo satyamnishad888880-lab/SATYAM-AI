@@ -1,0 +1,61 @@
+name: Android debug APK
+
+on:
+  push:
+    branches:
+      - feature/android-capacitor-apk-v1
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android-debug:
+    name: Build and upload debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Validate required frontend environment
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
+        run: npm run check:android-env
+      - name: Install dependencies
+        run: npm install
+      - name: Build web assets
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
+        run: npm run build
+      - name: Generate and sync Capacitor Android project
+        run: |
+          npx cap add android
+          node scripts/patch-android-manifest.mjs
+          npx cap sync android
+          node scripts/patch-android-manifest.mjs
+      - name: Verify native app identity and deep link
+        run: |
+          grep -q 'applicationId "com.satyam.ai"' android/app/build.gradle
+          grep -q 'android:scheme="satyamai"' android/app/src/main/AndroidManifest.xml
+          grep -q 'android:host="login-callback"' android/app/src/main/AndroidManifest.xml
+      - name: Assemble debug APK
+        working-directory: android
+        run: ./gradlew --no-daemon assembleDebug
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: satyam-ai-android-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
