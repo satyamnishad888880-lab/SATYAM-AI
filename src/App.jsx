@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import AuthGate from "./components/AuthGate.jsx";
+import { satyamAuth } from "./lib/auth.js";
 import { Activity, Bot, ChevronRight, CircleHelp, Code2, Cpu, Globe2, LockKeyhole, Menu, MessageSquare, Settings2, ShieldCheck, Sparkles, Wifi } from "lucide-react";
 import Sidebar from "./components/Sidebar.jsx";
 import Chat from "./components/Chat.jsx";
@@ -13,7 +15,15 @@ const agents = [
 ];
 
 export default function App() {
-  const [page,setPage] = useState("Overview");
+  const [authState, setAuthState] = useState({ loading: true, session: null });
+  useEffect(() => satyamAuth.onAuthStateChange(({ session }) => setAuthState({ loading: false, session })), []);
+  if (authState.loading) return <div className="auth-loading"><span className="auth-spinner"/> Checking secure session…</div>;
+  if (!authState.session) return <AuthGate />;
+  return <Dashboard />;
+}
+
+function Dashboard() {
+  const [page,setPage] = useState("Chat");
   const [mobileNav,setMobileNav] = useState(false);
   return <div className="app-shell">
     <Sidebar page={page} setPage={setPage} mobileNav={mobileNav} setMobileNav={setMobileNav}/>
