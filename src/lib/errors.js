@@ -20,9 +20,10 @@ export function toApiError(error) {
 }
 
 export function errorFromResponse(status, body = {}) {
-  const code = body.code || (status === 401 ? "UNAUTHORIZED" : status === 429 ? "RATE_LIMITED" : status >= 500 ? "SERVER_ERROR" : "REQUEST_FAILED");
+  const code = body.code || (status === 401 ? "UNAUTHORIZED" : status === 403 ? "FORBIDDEN" : status === 429 ? "RATE_LIMITED" : status >= 500 ? "SERVER_ERROR" : "REQUEST_FAILED");
   const defaults = {
     UNAUTHORIZED: "Your session is missing or expired. Sign in again.",
+    FORBIDDEN: "You do not have permission to access this conversation.",
     RATE_LIMITED: "Too many requests. Please wait a moment and retry.",
     SERVER_ERROR: "SATYAM's server had a problem. Please retry shortly.",
     REQUEST_FAILED: "The request could not be completed."

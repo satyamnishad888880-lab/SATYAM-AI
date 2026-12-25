@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Mic, Paperclip, Send, Square, Volume2, X } from "lucide-react";
+import { Mic, Paperclip, Send, Square, X } from "lucide-react";
 import { createSpeechRecognition } from "../lib/voice.js";
 import { readAttachment } from "../lib/files.js";
 

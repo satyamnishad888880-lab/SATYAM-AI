@@ -3,8 +3,6 @@ import { errorFromResponse, toApiError } from "./errors.js";
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
 
 export async function getAccessToken() {
-  // Supabase auth will provide this adapter during the separately reviewed integration.
-  // Never read a service-role key or store a long-lived secret in frontend code.
   const adapter = globalThis.__SATYAM_AUTH__;
   if (!adapter || typeof adapter.getAccessToken !== "function") return null;
   return adapter.getAccessToken();
@@ -15,50 +13,79 @@ export function createIdempotencyKey() {
   return `sat-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
+async function authorizedStreamRequest({ url, body, idempotencyKey, signal }) {
+  const adapter = globalThis.__SATYAM_AUTH__;
+  if (!adapter || typeof adapter.getAccessToken !== "function") {
+    throw Object.assign(new Error("Supabase sign-in is not configured."), { code: "AUTH_REQUIRED" });
+  }
+
+  let token = await adapter.getAccessToken();
+  if (!token) throw Object.assign(new Error("Sign in before sending a message."), { code: "AUTH_REQUIRED" });
+
+  const send = (accessToken) => fetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Accept": "text/event-stream",
+      "Authorization": `Bearer ${accessToken}`,
+      "Idempotency-Key": idempotencyKey
+    },
+    body: JSON.stringify(body),
+    signal
+  });
+
+  let response;
+  try {
+    response = await send(token);
+    if (response.status === 401 && !signal?.aborted && typeof adapter.refreshAccessToken === "function") {
+      const refreshedToken = await adapter.refreshAccessToken();
+      if (refreshedToken) {
+        token = refreshedToken;
+        response = await send(token); // exactly one retry; same idempotency key
+      }
+    }
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    throw toApiError(error);
+  }
+
+  if (response.status === 401) {
+    throw errorFromResponse(401, { code: "UNAUTHORIZED", message: "Your session expired. Please sign in again." });
+  }
+  if (!response.ok) {
+    let errorBody = {};
+    try { errorBody = await response.json(); } catch { /* response may not be JSON */ }
+    throw errorFromResponse(response.status, errorBody);
+  }
+  return response;
+}
+
 export async function* streamChat({
   conversationId, message, attachments = [], idempotencyKey, signal
 }) {
   if (!API_BASE) throw new Error("Backend URL is not configured. Set VITE_API_BASE_URL.");
-  const token = await getAccessToken();
-  if (!token) {
-    const error = new Error("Sign-in is required before sending messages. Auth integration is not connected yet.");
-    error.code = "AUTH_REQUIRED";
-    throw error;
-  }
   if (!idempotencyKey) throw new Error("Missing idempotency key.");
 
   let response;
   try {
-    response = await fetch(`${API_BASE}/api/v1/chat/stream`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Accept": "text/event-stream",
-        "Authorization": `Bearer ${token}`,
-        "Idempotency-Key": idempotencyKey
-      },
-      body: JSON.stringify({ conversation_id: conversationId, message, attachments }),
+    response = await authorizedStreamRequest({
+      url: `${API_BASE}/api/v1/chat/stream`,
+      body: { conversation_id: conversationId, message, attachments },
+      idempotencyKey,
       signal
     });
   } catch (error) {
     throw toApiError(error);
-  }
-
-  if (!response.ok) {
-    let body = {};
-    try { body = await response.json(); } catch { /* non-JSON error body */ }
-    throw errorFromResponse(response.status, body);
   }
   if (!response.body) throw new Error("This browser does not support streaming responses.");
 
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
-  let eventName = "message";
 
   const parseBlock = (block) => {
-    let data = [];
-    eventName = "message";
+    let eventName = "message";
+    const data = [];
     for (const line of block.split(/\r?\n/)) {
       if (line.startsWith("event:")) eventName = line.slice(6).trim();
       else if (line.startsWith("data:")) data.push(line.slice(5).trimStart());
@@ -68,7 +95,7 @@ export async function* streamChat({
     if (raw === "[DONE]") return { type: "message_complete" };
     try {
       const parsed = JSON.parse(raw);
-      return { type: parsed.type || eventName, ...parsed };
+      return { ...parsed, type: parsed.type || eventName };
     } catch {
       return { type: eventName, delta: raw };
     }
