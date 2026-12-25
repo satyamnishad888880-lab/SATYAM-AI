@@ -54,7 +54,7 @@ export default function AuthGate() {
     </form> : <form onSubmit={verifyCode} className="auth-form">
       <div className="auth-destination">{email}</div>
       <label htmlFor="auth-code">6-DIGIT EMAIL CODE</label>
-      <input className="auth-code" id="auth-code" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} placeholder="••••••" value={code} onChange={e=>setCode(e.target.value.replace(/\\D/g, "").slice(0,6))} required disabled={busy}/>
+      <input className="auth-code" id="auth-code" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} placeholder="••••••" value={code} onChange={e=>setCode(e.target.value.replace(/\D/g, "").slice(0,6))} required disabled={busy}/>
       <button className="auth-submit" type="submit" disabled={busy || code.length !== 6}>{busy ? "Verifying…" : "Verify & open chat"}</button>
       <button className="auth-back" type="button" onClick={()=>{setStep("email");setCode("");setError("");setNotice("");}}><ArrowLeft size={14}/> Change email</button>
       <button className="auth-resend" type="button" onClick={sendCode} disabled={busy}>Resend code / magic link</button>
