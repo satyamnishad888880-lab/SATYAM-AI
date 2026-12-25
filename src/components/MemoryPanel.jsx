@@ -1,4 +1,5 @@
-import { BrainCircuit, ShieldCheck } from "lucide-react";\nimport { translate as t } from "../lib/i18n.js";
+import { BrainCircuit, ShieldCheck } from "lucide-react";
+import { translate as t } from "../lib/i18n.js";
 
 export default function MemoryPanel({ language = "en" }) {
   return <section>
