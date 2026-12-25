@@ -50,3 +50,5 @@
 :root[data-text-scale="large"]{font-size:17px}
 :root[data-text-scale="largest"]{font-size:19px}
 @media (max-width:760px){.settings-preference-grid,.skill-template-grid{grid-template-columns:1fr}.skill-template p{min-height:0}}
+
+@media (prefers-color-scheme:light){:root[data-theme="system"]{color:#17263a;background:#f2f6fc;--muted:#5d6c80;--line:rgba(45,75,115,.18);--panel:#fff}:root[data-theme="system"] body{background:#f2f6fc;color:#17263a}:root[data-theme="system"] .settings-card,:root[data-theme="system"] .skill-template{background:#fff;color:#17263a}:root[data-theme="system"] .settings-description,:root[data-theme="system"] .settings-hint,:root[data-theme="system"] .settings-toggle-row{color:#53657b}:root[data-theme="system"] .skill-template strong{color:#17263a}}
