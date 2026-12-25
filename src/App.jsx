@@ -27,6 +27,10 @@ function Dashboard() {
   const [page,setPage] = useState("Chat");
   const [byokKey, setByokKey] = useState(() => { try { return window.localStorage.getItem("satyam-ai-provider-key") || ""; } catch { return ""; } });
   useEffect(() => { try { if (byokKey) window.localStorage.setItem("satyam-ai-provider-key", byokKey); else window.localStorage.removeItem("satyam-ai-provider-key"); } catch { /* Storage may be disabled; memory key remains usable. */ } }, [byokKey]);
+  const [responseStyle, setResponseStyle] = useState(() => { try { return window.localStorage.getItem("satyam-ai-response-style") || "adaptive"; } catch { return "adaptive"; } });
+  const [voiceProfile, setVoiceProfile] = useState(() => { try { return window.localStorage.getItem("satyam-ai-voice-profile") || "auto"; } catch { return "auto"; } });
+  useEffect(() => { try { window.localStorage.setItem("satyam-ai-response-style", responseStyle); } catch { /* Preference remains available for this app session. */ } }, [responseStyle]);
+  useEffect(() => { try { window.localStorage.setItem("satyam-ai-voice-profile", voiceProfile); } catch { /* Preference remains available for this app session. */ } }, [voiceProfile]);
   const [mobileNav,setMobileNav] = useState(false);
   return <div className="app-shell">
     <Sidebar page={page} setPage={setPage} mobileNav={mobileNav} setMobileNav={setMobileNav}/>
@@ -38,8 +42,8 @@ function Dashboard() {
       </header>
       <div className="content">
         {page==="Overview" && <Overview onNavigate={setPage}/>}
-        {page==="Chat" && <Chat byokKey={byokKey} setByokKey={setByokKey}/>}
-        {page==="Settings" && <Settings byokKey={byokKey} setByokKey={setByokKey}/>}
+        {page==="Chat" && <Chat byokKey={byokKey} setByokKey={setByokKey} responseStyle={responseStyle} setResponseStyle={setResponseStyle} voiceProfile={voiceProfile}/>}
+        {page==="Settings" && <Settings byokKey={byokKey} setByokKey={setByokKey} responseStyle={responseStyle} setResponseStyle={setResponseStyle} voiceProfile={voiceProfile} setVoiceProfile={setVoiceProfile}/>}
         {page==="Agents" && <section><div className="eyebrow">INTELLIGENCE LAYER</div><h1>Specialist agents</h1><p className="lead">One central assistant. Focused capabilities; execution remains disabled until backend integration.</p><div className="agent-grid">{agents.map(agent=><AgentCard key={agent.name} agent={agent}/>)}</div></section>}
         {page==="Memory" && <MemoryPanel/>}
       </div>
