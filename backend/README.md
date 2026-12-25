@@ -22,8 +22,8 @@ Set `VITE_API_BASE_URL=http://localhost:8000` in the frontend environment and re
 
 ## Security and idempotency
 
-- `app/core.py` verifies the bearer token using Supabase Auth and derives the user ID from the verified user object. Request-body `user_id` is not part of the schema and is never used.
-- Service-role credentials are backend-only. Never place them in a `VITE_*` variable.
+- `app/core/auth.py` verifies the bearer token with Supabase Auth and derives the user ID only from the verified user object. Request-body `user_id` is not part of the schema and is never used.
+- `app/core/config.py` contains backend settings. Service-role credentials are backend-only; never place them in a `VITE_*` variable.
 - A conversation is created for the verified user if it does not exist; an existing conversation owned by someone else is returned as not found.
 - Idempotency is scoped by `(user_id, key)`. A different payload hash returns HTTP 409. A live processing lease returns HTTP 409. Expired processing records and failed records can be reclaimed with compare-and-swap on the old `created_at`; completion is fenced by the new lease timestamp so a stale worker cannot complete a newer worker's request.
 - Lease duration defaults to 120 seconds (`IDEMPOTENCY_LEASE_SECONDS`). Before production, add lease heartbeats for long generations and integration tests for concurrent workers.
