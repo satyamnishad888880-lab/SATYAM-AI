@@ -98,11 +98,11 @@ function Overview({onNavigate,language="en"}) {
         <button className="quick-action" onClick={()=>onNavigate("Memory")}><span className="quick-icon blue"><ShieldCheck/></span><span><b>{t(language,"memoryCenter")}</b><small>{t(language,"reviewPrivacy")}</small></span><ChevronRight/></button>
       </div>
       <div className="panel status-panel"><div className="panel-head"><div><div className="eyebrow">{t(language,"systemStatus")}</div><h3>{t(language,"integrationChecks")}</h3></div><CircleHelp size={19}/></div>
-        <div className="diagnostic"><span>{t(language,"dashboardInterface")}</span><b className="good">{t(language,"ready")}</b></div><div className="diagnostic"><span>{t(language,"streamingApi")}</span><b className="waiting">{t(language,"pending")}</b></div><div className="diagnostic"><span>{t(language,"supabaseAuth")}</span><b className="waiting">PENDING</b></div><div className="diagnostic"><span>{t(language,"deviceActions")}</span><b className="locked">{t(language,"locked")}</b></div>
+        <div className="diagnostic"><span>{t(language,"dashboardInterface")}</span><b className="good">{t(language,"ready")}</b></div><div className="diagnostic"><span>{t(language,"streamingApi")}</span><b className="waiting">{t(language,"pending")}</b></div><div className="diagnostic"><span>{t(language,"supabaseAuth")}</span><b className="waiting">{t(language,"pending")}</b></div><div className="diagnostic"><span>{t(language,"deviceActions")}</span><b className="locked">{t(language,"locked")}</b></div>
         <div className="status-foot"><LockKeyhole size={15}/> {t(language,"backendUnchanged")}</div>
       </div>
     </div>
   </section>;
 }
 function Stat({icon:Icon,label,value,note}) { return <div className="stat-card"><div className="stat-top"><span>{label}</span><Icon size={17}/></div><strong>{value}</strong><small>{note}</small></div>; }
-function AgentCard({agent,language="en"}) { const Icon=agent.icon; return <div className="agent-card"><div className={`agent-icon ${agent.tone}`}><Icon size={22}/></div><div className="agent-status">{t(language,agent.status.toLowerCase())}</div><h3>{agent.name}</h3><p>{t(language,agent.descKey)}</p><div className="agent-bottom"><span>{t(language,"capability")}</span><ChevronRight size={16}/></div></div>; }
+function AgentCard({agent,language="en"}) { const Icon=agent.icon; return <div className="agent-card"><div className={`agent-icon ${agent.tone}`}><Icon size={22}/></div><div className="agent-status">{t(language,agent.status.toLowerCase())}</div><h3>{t(language,agent.nameKey)}</h3><p>{t(language,agent.descKey)}</p><div className="agent-bottom"><span>{t(language,"capability")}</span><ChevronRight size={16}/></div></div>; }
