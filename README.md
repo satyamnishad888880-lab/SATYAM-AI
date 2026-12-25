@@ -70,6 +70,6 @@ The backend system prompt includes self-serve instructions for API-key setup wit
 
 ## Gemini vision and low-latency streaming
 - Configure `LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta`, `LLM_MODEL=gemini-3.8-flash`, and a server-side Gemini `LLM_API_KEY` from Google AI Studio. Gemini's OpenAI-compatible Chat Completions endpoint supports SSE streaming and multimodal image input.
-- `LLM_MAX_OUTPUT_TOKENS=2048` (default) caps response length. Short connection timeouts and keep-alive settings reduce avoidable connection overhead, but actual latency depends on model availability, account tier, network and provider load.
-- Photos: JPG/PNG/WebP only, maximum 5 MB each and four per request. Backend validates base64, declared MIME, byte count and image signature. Images are forwarded inline and never written to database or file storage.
+- `LLM_MAX_OUTPUT_TOKENS=2048` (default) caps response length. A shared async HTTP client reuses keep-alive connections and uses short connection timeouts, but actual latency depends on model availability, account tier, network and provider load.
+- Photos: JPG/PNG/WebP only, maximum 5 MB per selected photo in the composer (the API accepts up to four). Backend validates base64, declared MIME, byte count and image signature. Images are forwarded inline and never written to database or file storage.
 - BYOK replaces only the request credential. To use a Gemini key, the deployment still needs Gemini-compatible `LLM_BASE_URL` and a vision-capable `LLM_MODEL`; do not put server secrets in frontend `VITE_` variables.

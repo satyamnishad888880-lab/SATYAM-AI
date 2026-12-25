@@ -3,12 +3,12 @@ from fastapi import Depends,FastAPI,Header,HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from app.core import require_user,settings
-from app.provider import stream_completion
+from app.provider import close_provider_client, stream_completion
 from app.schemas import ChatRequest
 config=settings()
 app=FastAPI(title="SATYAM AI API",version="0.1.0")
 app.add_middleware(CORSMiddleware,allow_origins=config.allowed_origins,allow_credentials=True,allow_methods=["GET","POST","OPTIONS"],allow_headers=["Authorization","Content-Type","Accept","X-Satyam-Provider-Key"])
-@app.get("/health")
+@app.on_event("shutdown")\nasync def shutdown_provider_client():\n    await close_provider_client()\n\n@app.get("/health")
 def health():return {"status":"ok","service":"satyam-ai-backend"}
 def sse(event:str,payload:dict):return f"event: {event}\ndata: {json.dumps(payload,ensure_ascii=False)}\n\n"
 @app.post("/api/v1/chat/stream")
