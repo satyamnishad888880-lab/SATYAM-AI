@@ -20,15 +20,39 @@ export default function App() {
   useEffect(() => satyamAuth.onAuthStateChange(({ session }) => setAuthState({ loading: false, session })), []);
   if (authState.loading) return <div className="auth-loading"><span className="auth-spinner"/> Checking secure session…</div>;
   if (!authState.session) return <AuthGate />;
-  return <Dashboard />;
+  return <Dashboard user={authState.session.user} />;
 }
 
-function Dashboard() {
+function Dashboard({ user }) {
   const [page,setPage] = useState("Chat");
   const [byokKey, setByokKey] = useState(() => { try { return window.localStorage.getItem("satyam-ai-provider-key") || ""; } catch { return ""; } });
   useEffect(() => { try { if (byokKey) window.localStorage.setItem("satyam-ai-provider-key", byokKey); else window.localStorage.removeItem("satyam-ai-provider-key"); } catch { /* Storage may be disabled; memory key remains usable. */ } }, [byokKey]);
   const [responseStyle, setResponseStyle] = useState(() => { try { return window.localStorage.getItem("satyam-ai-response-style") || "adaptive"; } catch { return "adaptive"; } });
   const [voiceProfile, setVoiceProfile] = useState(() => { try { return window.localStorage.getItem("satyam-ai-voice-profile") || "auto"; } catch { return "auto"; } });
+  const [theme, setTheme] = useState(() => { try { return window.localStorage.getItem("satyam-ai-theme") || "system"; } catch { return "system"; } });
+  const [textScale, setTextScale] = useState(() => { try { return Number(window.localStorage.getItem("satyam-ai-text-scale") || 1); } catch { return 1; } });
+  const [haptics, setHaptics] = useState(() => { try { return window.localStorage.getItem("satyam-ai-haptics") !== "false"; } catch { return true; } });
+  const [appLanguage, setAppLanguage] = useState(() => { try { return window.localStorage.getItem("satyam-ai-language") || "en"; } catch { return "en"; } });
+  const [pendingSkill, setPendingSkill] = useState("");
+  useEffect(() => { try { window.localStorage.setItem("satyam-ai-theme", theme); } catch {} }, [theme]);
+  useEffect(() => { try { window.localStorage.setItem("satyam-ai-text-scale", String(textScale)); } catch {} }, [textScale]);
+  useEffect(() => { try { window.localStorage.setItem("satyam-ai-haptics", String(haptics)); } catch {} }, [haptics]);
+  useEffect(() => { try { window.localStorage.setItem("satyam-ai-language", appLanguage); } catch {} }, [appLanguage]);
+  useEffect(() => {
+    const root = document.documentElement;
+    const media = window.matchMedia?.("(prefers-color-scheme: dark)");
+    const applyTheme = () => {
+      root.dataset.theme = theme === "system" ? (media?.matches ? "dark" : "light") : theme;
+    };
+    applyTheme();
+    media?.addEventListener?.("change", applyTheme);
+    root.style.fontSize = `${16 * textScale}px`;
+    document.body.style.zoom = String(textScale);
+    return () => media?.removeEventListener?.("change", applyTheme);
+  }, [theme, textScale]);
+  const triggerHaptic = () => { if (haptics && typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(12); };
+  const useSkill = (prompt) => { setPendingSkill(prompt); setPage("Chat"); };
+
   useEffect(() => { try { window.localStorage.setItem("satyam-ai-response-style", responseStyle); } catch { /* Preference remains available for this app session. */ } }, [responseStyle]);
   useEffect(() => { try { window.localStorage.setItem("satyam-ai-voice-profile", voiceProfile); } catch { /* Preference remains available for this app session. */ } }, [voiceProfile]);
   const [mobileNav,setMobileNav] = useState(false);
@@ -42,8 +66,8 @@ function Dashboard() {
       </header>
       <div className="content">
         {page==="Overview" && <Overview onNavigate={setPage}/>}
-        {page==="Chat" && <Chat byokKey={byokKey} setByokKey={setByokKey} responseStyle={responseStyle} setResponseStyle={setResponseStyle} voiceProfile={voiceProfile}/>}
-        {page==="Settings" && <Settings byokKey={byokKey} setByokKey={setByokKey} responseStyle={responseStyle} setResponseStyle={setResponseStyle} voiceProfile={voiceProfile} setVoiceProfile={setVoiceProfile}/>}
+        {page==="Chat" && <Chat byokKey={byokKey} setByokKey={setByokKey} responseStyle={responseStyle} setResponseStyle={setResponseStyle} voiceProfile={voiceProfile} initialDraft={pendingSkill} onInitialDraftConsumed={()=>setPendingSkill("")} haptics={haptics}/> }
+        {page==="Settings" && <Settings user={user} byokKey={byokKey} setByokKey={setByokKey} responseStyle={responseStyle} setResponseStyle={setResponseStyle} voiceProfile={voiceProfile} setVoiceProfile={setVoiceProfile} theme={theme} setTheme={setTheme} textScale={textScale} setTextScale={setTextScale} haptics={haptics} setHaptics={setHaptics} appLanguage={appLanguage} setAppLanguage={setAppLanguage} onUseSkill={useSkill} onHaptic={triggerHaptic}/>}
         {page==="Agents" && <section><div className="eyebrow">INTELLIGENCE LAYER</div><h1>Specialist agents</h1><p className="lead">One central assistant. Focused capabilities; execution remains disabled until backend integration.</p><div className="agent-grid">{agents.map(agent=><AgentCard key={agent.name} agent={agent}/>)}</div></section>}
         {page==="Memory" && <MemoryPanel/>}
       </div>

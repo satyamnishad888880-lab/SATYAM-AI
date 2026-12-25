@@ -1,9 +1,10 @@
-import {useRef,useState} from "react";
+import {useEffect,useRef,useState} from "react";
 import {Mic,Paperclip,Send,Square,X} from "lucide-react";
 import {createSpeechRecognition} from "../lib/voice.js";
 import {readAttachment} from "../lib/files.js";
-export default function Composer({onSend,onStop,busy,onNotice}){
+export default function Composer({onSend,onStop,busy,onNotice,initialDraft,onInitialDraftConsumed}){
  const [draft,setDraft]=useState("");const [listening,setListening]=useState(false);const [attachment,setAttachment]=useState(null);const fileRef=useRef(null);const recognitionRef=useRef(null);
+ useEffect(()=>{if(initialDraft){setDraft(initialDraft);onInitialDraftConsumed?.();}},[initialDraft]);
  const send=()=>{if(busy||(!draft.trim()&&!attachment))return;onSend(draft.trim(),attachment?[attachment]:[]);setDraft("");setAttachment(null);if(fileRef.current)fileRef.current.value="";};
  const toggleVoice=()=>{if(listening){recognitionRef.current?.stop();setListening(false);return;}const recognition=createSpeechRecognition({onText:text=>setDraft(current=>current?current+" "+text:text),onState:setListening,onError:onNotice});if(!recognition)return;recognitionRef.current=recognition;try{recognition.start();}catch{onNotice?.("Microphone could not start. Try again.");}};
  const chooseFile=async event=>{const file=event.target.files?.[0];if(!file)return;try{setAttachment(await readAttachment(file));}catch(error){onNotice?.(error.message);event.target.value="";}};

@@ -1,11 +1,11 @@
 export const VOICE_PROFILES = [
-  { id: "auto", label: "1 · SATYAM Auto", lang: null },
-  { id: "hindi", label: "2 · Hindi — India", lang: "hi-IN" },
-  { id: "english-india", label: "3 · English — India", lang: "en-IN" },
-  { id: "english-us", label: "4 · English — US", lang: "en-US" },
-  { id: "english-uk", label: "5 · English — UK", lang: "en-GB" },
-  { id: "gujarati", label: "6 · Gujarati", lang: "gu-IN" },
-  { id: "bengali", label: "7 · Bengali", lang: "bn-IN" }
+  { id: "auto", label: "SATYAM Auto", lang: null, vibe: "Natural · follows device language" },
+  { id: "hindi", label: "Hindi — India", lang: "hi-IN", vibe: "Warm · familiar" },
+  { id: "english-india", label: "English — India", lang: "en-IN", vibe: "Clear · conversational" },
+  { id: "english-us", label: "English — US", lang: "en-US", vibe: "Bright · neutral" },
+  { id: "english-uk", label: "English — UK", lang: "en-GB", vibe: "Measured · polished" },
+  { id: "gujarati", label: "Gujarati", lang: "gu-IN", vibe: "Regional · friendly" },
+  { id: "bengali", label: "Bengali", lang: "bn-IN", vibe: "Expressive · soft" }
 ];
 
 export function createSpeechRecognition({ onText, onState, onError, language = "hi-IN" }) {
