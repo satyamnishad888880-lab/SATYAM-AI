@@ -34,6 +34,18 @@ Before deploying this backend revision, apply `backend/migrations/20261225_compl
 - Lease duration defaults to 120 seconds (`IDEMPOTENCY_LEASE_SECONDS`). Before production, add lease heartbeats for long generations and database-backed concurrent-worker integration tests.
 - Attachments are deliberately rejected until an authenticated upload/storage contract exists.
 
+## Stale-worker fencing smoke checklist
+
+Run this against a non-production Supabase project after applying the migration:
+
+1. Worker A claims an idempotency key and records lease token A.
+2. Let A's lease expire; worker B reclaims the same key and records lease token B.
+3. Ask worker A to complete using token A. The RPC must fail, no assistant message containing A's late answer may be inserted, and B's processing lease must remain unchanged.
+4. Ask worker B to complete using token B. Exactly one assistant message should be inserted and the idempotency row should become `completed` with that message ID as `response_ref`.
+5. Retry B's same request/key. The saved response should replay without a second assistant message.
+
+The pytest unit test verifies that the backend routes completion through the atomic RPC and performs no separate message insert when the lease is stale. The database concurrency steps above still require execution against Supabase; they are not claimed as passed by the unit test.
+
 ## Current limitations
 
 This is a starter, not production-hardened. Provider retries, rate limiting, usage quotas, disconnect cancellation, lease heartbeat, structured observability, and full integration tests remain future work. A worker crash is recoverable after the lease expires; it is not immediately resumed.
