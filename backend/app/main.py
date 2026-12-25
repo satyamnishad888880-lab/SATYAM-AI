@@ -29,7 +29,7 @@ async def chat_stream(body: ChatRequest,
 
     async def events():
         try:
-            async for delta in stream_completion(body.message):
+            async for delta in stream_completion(body.message, body.response_style):
                 yield sse("delta", {"type": "delta", "delta": delta})
             yield sse("done", {"type": "done"})
             yield "data: [DONE]\n\n"
