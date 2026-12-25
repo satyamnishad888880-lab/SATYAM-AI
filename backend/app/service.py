@@ -60,7 +60,7 @@ class ChatService:
         # The new created_at is the lease token; completion is fenced by it.
         reclaimed = table.update({"status": "processing", "response_ref": None, "created_at": stamp(current)}) \
             .eq("user_id", user_id).eq("key", key).eq("request_hash", request_hash) \
-            .eq("status", row["status"]).eq("created_at", row["created_at"]).execute()
+            .eq("status", row["status"]).eq("created_at", row["created_at"]).select("key").execute()
         if not reclaimed.data:
             raise HTTPException(409, "Another worker reclaimed this request; retry shortly")
         return {"state": "claimed", "lease": stamp(current)}
@@ -79,12 +79,12 @@ class ChatService:
 
     def complete(self, user_id: str, key: str, lease: str, conversation_id: UUID, answer: str):
         saved = self.client.table("chat_messages").insert({"conversation_id": str(conversation_id),
-            "user_id": user_id, "role": "assistant", "content": answer}).execute()
+            "user_id": user_id, "role": "assistant", "content": answer}).select("id").execute()
         if not saved.data:
             raise RuntimeError("Assistant message persistence failed")
         assistant_id = saved.data[0]["id"]
         updated = self.client.table("chat_idempotency").update({"status": "completed", "response_ref": assistant_id}) \
-            .eq("user_id", user_id).eq("key", key).eq("status", "processing").eq("created_at", lease).execute()
+            .eq("user_id", user_id).eq("key", key).eq("status", "processing").eq("created_at", lease).select("key").execute()
         if not updated.data:
             raise RuntimeError("Lease expired before completion; stale worker was fenced")
 
