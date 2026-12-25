@@ -10,16 +10,16 @@ import { SATYAM_IDENTITY } from "./lib/personality.js";
 import { translate as t } from "./lib/i18n.js";
 
 const agents = [
-  { name:"Research Agent", desc:"Web research and source summaries", icon:Globe2, status:"Planned", tone:"cyan" },
-  { name:"Coding Agent", desc:"Code help, debugging and reviews", icon:Code2, status:"Planned", tone:"violet" },
-  { name:"Memory Agent", desc:"User-approved facts and project context", icon:Bot, status:"Planned", tone:"blue" },
-  { name:"Action Agent", desc:"Permission-gated tools and device actions", icon:LockKeyhole, status:"Locked", tone:"amber" }
+  { name:"Research Agent", desc:"Web research and source summaries", icon:Globe2, status:"Planned", tone:"cyan", nameKey:"researchAgent", descKey:"researchDesc" },
+  { name:"Coding Agent", desc:"Code help, debugging and reviews", icon:Code2, status:"Planned", tone:"violet", nameKey:"codingAgent", descKey:"codingDesc" },
+  { name:"Memory Agent", desc:"User-approved facts and project context", icon:Bot, status:"Planned", tone:"blue", nameKey:"memoryAgent", descKey:"memoryDesc" },
+  { name:"Action Agent", desc:"Permission-gated tools and device actions", icon:LockKeyhole, status:"Locked", tone:"amber", nameKey:"actionAgent", descKey:"actionDesc" }
 ];
 
 export default function App() {
   const [authState, setAuthState] = useState({ loading: true, session: null });
   useEffect(() => satyamAuth.onAuthStateChange(({ session }) => setAuthState({ loading: false, session })), []);
-  if (authState.loading) return <div className="auth-loading"><span className="auth-spinner"/> Checking secure session…</div>;
+  if (authState.loading) return <div className="auth-loading"><span className="auth-spinner"/> {t((() => { try { return window.localStorage.getItem("satyam-ai-language") || "en"; } catch { return "en"; } })(),"authLoading")}</div>;
   if (!authState.session) return <AuthGate />;
   return <Dashboard user={authState.session.user} />;
 }
@@ -68,8 +68,8 @@ function Dashboard({ user }) {
       <div className="content">
         {page==="Overview" && <Overview onNavigate={setPage} language={appLanguage}/>}
         {page==="Chat" && <Chat byokKey={byokKey} setByokKey={setByokKey} responseStyle={responseStyle} setResponseStyle={setResponseStyle} voiceProfile={voiceProfile} initialDraft={pendingSkill} onInitialDraftConsumed={()=>setPendingSkill("")} haptics={haptics} language={appLanguage}/> }
-        {page==="Settings" && <Settings user={user} byokKey={byokKey} setByokKey={setByokKey} responseStyle={responseStyle} setResponseStyle={setResponseStyle} voiceProfile={voiceProfile} setVoiceProfile={setVoiceProfile} theme={theme} setTheme={setTheme} textScale={textScale} setTextScale={setTextScale} haptics={haptics} setHaptics={setHaptics} appLanguage={appLanguage} setAppLanguage={setAppLanguage} onUseSkill={useSkill} onHaptic={triggerHaptic}/>}
-        {page==="Agents" && <section><div className="eyebrow">INTELLIGENCE LAYER</div><h1>Specialist agents</h1><p className="lead">One central assistant. Focused capabilities; execution remains disabled until backend integration.</p><div className="agent-grid">{agents.map(agent=><AgentCard key={agent.name} agent={agent}/>)}</div></section>}
+        {page==="Settings" && <Settings appLanguage={appLanguage} user={user} byokKey={byokKey} setByokKey={setByokKey} responseStyle={responseStyle} setResponseStyle={setResponseStyle} voiceProfile={voiceProfile} setVoiceProfile={setVoiceProfile} theme={theme} setTheme={setTheme} textScale={textScale} setTextScale={setTextScale} haptics={haptics} setHaptics={setHaptics} appLanguage={appLanguage} setAppLanguage={setAppLanguage} onUseSkill={useSkill} onHaptic={triggerHaptic}/>}
+        {page==="Agents" && <section><div className="eyebrow">{t(language,"intelligenceLayer")}</div><h1>{t(language,"specialistTitle")}</h1><p className="lead">{t(language,"specialistLead")}</p><div className="agent-grid">{agents.map(agent=><AgentCard key={t(language,agent.nameKey)} agent={agent} language={language}/>)}</div></section>}
         {page==="Memory" && <MemoryPanel language={appLanguage}/>}
       </div>
       <footer className="footer"><span>© 2026 SATYAM AI</span><span><span className="status-dot amber"/> Frontend · backend integration pending</span><span>BUILD 0.2.0</span></footer>
@@ -79,30 +79,30 @@ function Dashboard({ user }) {
 
 function Overview({onNavigate,language="en"}) {
   return <section className="overview">
-    <div className="hero"><div className="hero-copy"><div className="eyebrow"><span className="status-dot green"/> PERSONAL AI SYSTEM</div>
-      <h1>Good to see you.<br/><em>I'm SATYAM.</em></h1><p>“{SATYAM_IDENTITY}”</p>
-      <div className="hero-buttons"><button className="primary-btn" onClick={()=>onNavigate("Chat")}><MessageSquare size={17}/> Start conversation</button><button className="secondary-btn" onClick={()=>onNavigate("Agents")}><Sparkles size={16}/> Explore agents</button></div>
-    </div><div className="core-visual"><div className="orbit orbit-one"/><div className="orbit orbit-two"/><div className="core-glow"/><div className="core"><Activity size={42}/></div><div className="core-label">SATYAM CORE <span>FRONTEND READY</span></div></div><div className="hero-grid-lines"/>
+    <div className="hero"><div className="hero-copy"><div className="eyebrow"><span className="status-dot green"/> {t(language,"personalAi")}</div>
+      <h1>{t(language,"greeting")}<br/><em>{t(language,"imSatyam")}</em></h1><p>“{SATYAM_IDENTITY}”</p>
+      <div className="hero-buttons"><button className="primary-btn" onClick={()=>onNavigate("Chat")}><MessageSquare size={17}/> {t(language,"startConversation")}</button><button className="secondary-btn" onClick={()=>onNavigate("Agents")}><Sparkles size={16}/> {t(language,"exploreAgents")}</button></div>
+    </div><div className="core-visual"><div className="orbit orbit-one"/><div className="orbit orbit-two"/><div className="core-glow"/><div className="core"><Activity size={42}/></div><div className="core-label">SATYAM CORE <span>{t(language,"coreReady")}</span></div></div><div className="hero-grid-lines"/>
     </div>
-    <div className="section-title"><div><div className="eyebrow">SYSTEM OVERVIEW</div><h2>Command center</h2></div><span className="live-pill"><i/> FRONTEND</span></div>
+    <div className="section-title"><div><div className="eyebrow">{t(language,"systemOverview")}</div><h2>{t(language,"commandCenter")}</h2></div><span className="live-pill"><i/>{t(language,"frontend")}</span></div>
     <div className="stats-grid">
-      <Stat icon={Cpu} label="AI CORE" value="Backend pending" note="Protected API not connected"/>
-      <Stat icon={Bot} label="SPECIALIST AGENTS" value="4 planned" note="Routing not active"/>
-      <Stat icon={Wifi} label="VOICE INTERFACE" value="Browser ready" note="Mic permission required"/>
-      <Stat icon={ShieldCheck} label="SECURITY" value="Auth required" note="Actions locked by default"/>
+      <Stat icon={Cpu} label={t(language,"aiCore")} value={t(language,"backendPending")} note={t(language,"protectedApi")}/>
+      <Stat icon={Bot} label={t(language,"specialistAgents")} value={t(language,"fourPlanned")} note={t(language,"routingInactive")}/>
+      <Stat icon={Wifi} label={t(language,"voiceInterface")} value={t(language,"browserReady")} note={t(language,"micPermission")}/>
+      <Stat icon={ShieldCheck} label={t(language,"security")} value={t(language,"authRequired")} note={t(language,"actionsLocked")}/>
     </div>
     <div className="lower-grid">
-      <div className="panel quick-panel"><div className="panel-head"><div><div className="eyebrow">QUICK ACCESS</div><h3>What should we do?</h3></div><Settings2 size={19}/></div>
-        <button className="quick-action" onClick={()=>onNavigate("Chat")}><span className="quick-icon cyan"><MessageSquare/></span><span><b>Open assistant chat</b><small>Streaming interface</small></span><ChevronRight/></button>
-        <button className="quick-action" onClick={()=>onNavigate("Agents")}><span className="quick-icon violet"><Bot/></span><span><b>View specialist agents</b><small>Research, coding, memory and actions</small></span><ChevronRight/></button>
-        <button className="quick-action" onClick={()=>onNavigate("Memory")}><span className="quick-icon blue"><ShieldCheck/></span><span><b>Memory center</b><small>Review privacy controls</small></span><ChevronRight/></button>
+      <div className="panel quick-panel"><div className="panel-head"><div><div className="eyebrow">{t(language,"quickAccess")}</div><h3>{t(language,"whatDo")}</h3></div><Settings2 size={19}/></div>
+        <button className="quick-action" onClick={()=>onNavigate("Chat")}><span className="quick-icon cyan"><MessageSquare/></span><span><b>{t(language,"openChat")}</b><small>{t(language,"streamingInterface")}</small></span><ChevronRight/></button>
+        <button className="quick-action" onClick={()=>onNavigate("Agents")}><span className="quick-icon violet"><Bot/></span><span><b>{t(language,"viewAgents")}</b><small>{t(language,"agentSummary")}</small></span><ChevronRight/></button>
+        <button className="quick-action" onClick={()=>onNavigate("Memory")}><span className="quick-icon blue"><ShieldCheck/></span><span><b>{t(language,"memoryCenter")}</b><small>{t(language,"reviewPrivacy")}</small></span><ChevronRight/></button>
       </div>
-      <div className="panel status-panel"><div className="panel-head"><div><div className="eyebrow">SYSTEM STATUS</div><h3>Integration checks</h3></div><CircleHelp size={19}/></div>
-        <div className="diagnostic"><span>Dashboard interface</span><b className="good">READY</b></div><div className="diagnostic"><span>Streaming API</span><b className="waiting">PENDING</b></div><div className="diagnostic"><span>Supabase auth</span><b className="waiting">PENDING</b></div><div className="diagnostic"><span>Device actions</span><b className="locked">LOCKED</b></div>
-        <div className="status-foot"><LockKeyhole size={15}/> Backend and database not modified.</div>
+      <div className="panel status-panel"><div className="panel-head"><div><div className="eyebrow">{t(language,"systemStatus")}</div><h3>{t(language,"integrationChecks")}</h3></div><CircleHelp size={19}/></div>
+        <div className="diagnostic"><span>{t(language,"dashboardInterface")}</span><b className="good">{t(language,"ready")}</b></div><div className="diagnostic"><span>{t(language,"streamingApi")}</span><b className="waiting">{t(language,"pending")}</b></div><div className="diagnostic"><span>{t(language,"supabaseAuth")}</span><b className="waiting">PENDING</b></div><div className="diagnostic"><span>{t(language,"deviceActions")}</span><b className="locked">{t(language,"locked")}</b></div>
+        <div className="status-foot"><LockKeyhole size={15}/> {t(language,"backendUnchanged")}</div>
       </div>
     </div>
   </section>;
 }
 function Stat({icon:Icon,label,value,note}) { return <div className="stat-card"><div className="stat-top"><span>{label}</span><Icon size={17}/></div><strong>{value}</strong><small>{note}</small></div>; }
-function AgentCard({agent}) { const Icon=agent.icon; return <div className="agent-card"><div className={`agent-icon ${agent.tone}`}><Icon size={22}/></div><div className="agent-status">{agent.status}</div><h3>{agent.name}</h3><p>{agent.desc}</p><div className="agent-bottom"><span>CAPABILITY MODULE</span><ChevronRight size={16}/></div></div>; }
+function AgentCard({agent,language="en"}) { const Icon=agent.icon; return <div className="agent-card"><div className={`agent-icon ${agent.tone}`}><Icon size={22}/></div><div className="agent-status">{t(language,agent.status.toLowerCase())}</div><h3>{agent.name}</h3><p>{t(language,agent.descKey)}</p><div className="agent-bottom"><span>{t(language,"capability")}</span><ChevronRight size={16}/></div></div>; }
