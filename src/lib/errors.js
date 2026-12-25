@@ -11,6 +11,7 @@ export class ApiError extends Error {
 
 export function toApiError(error) {
   if (error instanceof ApiError) return error;
+  if (error?.code === "AUTH_REQUIRED") return new ApiError(error.message, { code: "AUTH_REQUIRED", status: 401 });
   if (error?.name === "AbortError") return new ApiError("Generation stopped.", { code: "ABORTED" });
   if (typeof navigator !== "undefined" && !navigator.onLine) {
     return new ApiError("Internet connection lost. Check your network and retry.", { code: "OFFLINE", retryable: true });
