@@ -15,7 +15,10 @@ def test_chat_stream_is_authenticated_and_ephemeral(monkeypatch):
     settings.cache_clear()
     main = importlib.import_module("app.main")
 
-    async def fake_stream_completion(message, response_style="adaptive"):
+    received_keys = []
+
+    async def fake_stream_completion(message, response_style="adaptive", api_key=None):
+        received_keys.append(api_key)
         yield f"echo: {message} [{response_style}]"
 
     monkeypatch.setattr(main, "stream_completion", fake_stream_completion)
@@ -34,6 +37,14 @@ def test_chat_stream_is_authenticated_and_ephemeral(monkeypatch):
         assert "echo: ephemeral hello [concise]" in response.text
         assert "[DONE]" in response.text
         assert "idempotency-key" not in response.request.headers
+        assert received_keys == [None]
+
+        byok_response = client.post("/api/v1/chat/stream", json=payload,
+            headers={"X-Satyam-Provider-Key": "test-byok-secret"})
+        assert byok_response.status_code == 200
+        assert received_keys[-1] == "test-byok-secret"
+        assert "test-byok-secret" not in byok_response.text
+        assert b"test-byok-secret" not in byok_response.request.content
 
         route_source = inspect.getsource(main.chat_stream)
         assert "ChatService" not in route_source
