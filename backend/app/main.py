@@ -20,7 +20,7 @@ def health():
     return {"status": "ok", "service": "satyam-ai-backend"}
 
 def sse(event: str, payload: dict):
-    return f"event: {event}\\ndata: {json.dumps(payload, ensure_ascii=False)}\\n\\n"
+    return f"event: {event}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
 
 @app.post("/api/v1/chat/stream")
 async def chat_stream(body: ChatRequest,
@@ -39,7 +39,7 @@ async def chat_stream(body: ChatRequest,
             answer = await run_in_threadpool(service.replay, claim.get("response_ref"))
             yield sse("delta", {"type": "delta", "delta": answer})
             yield sse("done", {"type": "done"})
-            yield "data: [DONE]\\n\\n"
+            yield "data: [DONE]\n\n"
             return
         lease, parts = claim["lease"], []
         try:
@@ -50,7 +50,7 @@ async def chat_stream(body: ChatRequest,
             await run_in_threadpool(service.complete, user_id, idempotency_key or "", lease,
                                     body.conversation_id, "".join(parts))
             yield sse("done", {"type": "done"})
-            yield "data: [DONE]\\n\\n"
+            yield "data: [DONE]\n\n"
         except Exception:
             await run_in_threadpool(service.fail, user_id, idempotency_key or "", lease)
             yield sse("error", {"type": "error", "message": "Generation failed. Retry using the same idempotency key."})
