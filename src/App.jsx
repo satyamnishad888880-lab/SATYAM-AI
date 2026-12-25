@@ -62,7 +62,7 @@ function Dashboard({ user }) {
     <main className="main-area">
       <header className="topbar">
         <button className="icon-btn mobile-menu" onClick={()=>setMobileNav(true)} aria-label="Open menu"><Menu/></button>
-        <div className="breadcrumb">SATYAM AI <ChevronRight size={14}/> <span>{page}</span></div>
+        <div className="breadcrumb">SATYAM AI <ChevronRight size={14}/> <span>{t(appLanguage,page.toLowerCase())}</span></div>
         <div className="top-actions"><span className="secure-label"><ShieldCheck size={14}/> {t(appLanguage,"privateWorkspace")}</span><div className="top-avatar">S</div></div>
       </header>
       <div className="content">
