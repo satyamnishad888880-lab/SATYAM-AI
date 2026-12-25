@@ -8,7 +8,7 @@ export async function getAccessToken() {
   return adapter.getAccessToken();
 }
 
-async function authorizedStreamRequest({ url, body, signal }) {
+async function authorizedStreamRequest({ url, body, signal, apiKey }) {
   const adapter = globalThis.__SATYAM_AUTH__;
   if (!adapter || typeof adapter.getAccessToken !== "function") {
     throw Object.assign(new Error("Supabase sign-in is not configured."), { code: "AUTH_REQUIRED" });
@@ -22,7 +22,8 @@ async function authorizedStreamRequest({ url, body, signal }) {
     headers: {
       "Content-Type": "application/json",
       "Accept": "text/event-stream",
-      "Authorization": "Bearer " + accessToken
+      "Authorization": "Bearer " + accessToken,
+      ...(apiKey ? { "X-Satyam-Provider-Key": apiKey } : {})
     },
     body: JSON.stringify(body),
     signal
@@ -55,7 +56,7 @@ async function authorizedStreamRequest({ url, body, signal }) {
 }
 
 export async function* streamChat({
-  conversationId, message, attachments = [], responseStyle = "adaptive", signal
+  conversationId, message, attachments = [], responseStyle = "adaptive", apiKey, signal
 }) {
   if (!API_BASE) throw new Error("Backend URL is not configured. Set VITE_API_BASE_URL.");
 
@@ -64,6 +65,7 @@ export async function* streamChat({
     response = await authorizedStreamRequest({
       url: API_BASE + "/api/v1/chat/stream",
       body: { conversation_id: conversationId, message, attachments, response_style: responseStyle },
+      apiKey,
       signal
     });
   } catch (error) {
