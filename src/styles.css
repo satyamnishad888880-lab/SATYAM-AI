@@ -28,3 +28,25 @@
 .settings-select:focus{border-color:rgba(87,217,255,.6);box-shadow:0 0 0 2px rgba(87,217,255,.1)}
 .settings-select option{background:#0c1422;color:#e8f1ff}
 .settings-hint{margin:12px 0 0;color:#7f9eaa;font-size:10px;line-height:1.7}
+
+/* Settings polish */
+.settings-preference-grid,.skill-template-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:12px}
+.settings-toggle-row{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#b9c9df;font-size:13px;padding:10px 0}
+.settings-toggle-row span{display:flex;align-items:center;gap:9px}
+.settings-toggle{width:42px;height:24px;border:1px solid var(--line);border-radius:20px;background:#182438;padding:3px}
+.settings-toggle span{display:block;width:16px;height:16px;border-radius:50%;background:#8493a8;transition:transform .18s}
+.settings-toggle.on{background:rgba(87,217,255,.22);border-color:var(--cyan)}
+.settings-toggle.on span{background:var(--cyan);transform:translateX(17px)}
+.skill-template-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.skill-template{border:1px solid var(--line);background:rgba(16,29,47,.65);border-radius:13px;padding:14px;min-width:0}
+.skill-template strong{color:#e8f1ff;font-size:13px}
+.skill-template p{color:var(--muted);font-size:12px;line-height:1.5;min-height:38px}
+.skill-template .secondary-btn{font-size:11px;padding:8px 10px}
+:root[data-theme="light"]{color:#17263a;background:#f2f6fc;--muted:#5d6c80;--line:rgba(45,75,115,.18);--panel:#fff}
+:root[data-theme="light"] body{background:#f2f6fc;color:#17263a}
+:root[data-theme="light"] .settings-card,:root[data-theme="light"] .skill-template{background:#fff;color:#17263a}
+:root[data-theme="light"] .settings-description,:root[data-theme="light"] .settings-hint,:root[data-theme="light"] .settings-toggle-row{color:#53657b}
+:root[data-theme="light"] .skill-template strong{color:#17263a}
+:root[data-text-scale="large"]{font-size:17px}
+:root[data-text-scale="largest"]{font-size:19px}
+@media (max-width:760px){.settings-preference-grid,.skill-template-grid{grid-template-columns:1fr}.skill-template p{min-height:0}}
