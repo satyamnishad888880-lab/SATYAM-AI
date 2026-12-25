@@ -1,5 +1,5 @@
 export const VOICE_PROFILES = [
-  { id: "auto", label: "1 · SATYAM Auto", lang: "hi-IN" },
+  { id: "auto", label: "1 · SATYAM Auto", lang: null },
   { id: "hindi", label: "2 · Hindi — India", lang: "hi-IN" },
   { id: "english-india", label: "3 · English — India", lang: "en-IN" },
   { id: "english-us", label: "4 · English — US", lang: "en-US" },
@@ -35,7 +35,7 @@ export function speakText(text, { language, voiceProfile = "auto", onEnd } = {})
   if (!("speechSynthesis" in globalThis) || !text) return false;
   globalThis.speechSynthesis.cancel();
   const profile = VOICE_PROFILES.find(item => item.id === voiceProfile) || VOICE_PROFILES[0];
-  const targetLanguage = language || profile.lang;
+  const targetLanguage = language || profile.lang || globalThis.navigator?.language || "en-US";
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = targetLanguage;
   const voices = globalThis.speechSynthesis.getVoices?.() || [];
