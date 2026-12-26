@@ -22,7 +22,7 @@ def test_send_otp_returns_generic_message_and_challenge_id(monkeypatch):
     expected = {"challenge_id": str(uuid4()), "message": "If the address is eligible, a sign-in code has been sent."}
     monkeypatch.setattr(main, "send_login_otp", lambda _email: expected)
     try:
-        response = main.send_otp(SendOtpRequest(email="person@example.test"))
+        response = main.send_otp(SendOtpRequest(email="person@example.com"))
         assert response == expected
     finally:
         settings.cache_clear()
