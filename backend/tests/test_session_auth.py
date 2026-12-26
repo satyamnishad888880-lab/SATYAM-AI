@@ -217,5 +217,5 @@ def test_supabase_jwt_shape_uses_only_supabase_verifier(monkeypatch):
     monkeypatch.setattr(auth, "verify_session_token", unexpected_custom)
     monkeypatch.setattr(auth, "auth_client", lambda: Client())
     credentials = HTTPAuthorizationCredentials(scheme="Bearer", credentials="header.payload.signature")
-    assert auth.require_user(credentials) == {"user_id": "legacy-user-id", "auth_method": "supabase"}
+    assert auth.require_user(credentials) == {"user_id": "legacy-user-id"}
     assert calls == {"custom": 0, "supabase": 1}
