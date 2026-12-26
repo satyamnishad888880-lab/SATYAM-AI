@@ -168,3 +168,54 @@ def test_non_bearer_authorization_is_rejected():
     with pytest.raises(HTTPException) as error:
         auth.require_user(credentials)
     assert error.value.status_code == 401
+
+
+def test_custom_token_failure_never_falls_back_to_supabase(monkeypatch):
+    calls = {"custom": 0, "supabase": 0}
+
+    def reject_custom(_token):
+        calls["custom"] += 1
+        raise ValueError("revoked custom session")
+
+    class Auth:
+        def get_user(self, _token):
+            calls["supabase"] += 1
+            raise AssertionError("Custom token must never be sent to Supabase Auth")
+
+    class Client:
+        auth = Auth()
+
+    monkeypatch.setattr(auth, "verify_session_token", reject_custom)
+    monkeypatch.setattr(auth, "auth_client", lambda: Client())
+    credentials = HTTPAuthorizationCredentials(scheme="Bearer", credentials="A" * 43)
+    with pytest.raises(HTTPException) as error:
+        auth.require_user(credentials)
+    assert error.value.status_code == 401
+    assert calls == {"custom": 1, "supabase": 0}
+
+
+def test_supabase_jwt_shape_uses_only_supabase_verifier(monkeypatch):
+    calls = {"custom": 0, "supabase": 0}
+
+    def unexpected_custom(_token):
+        calls["custom"] += 1
+        raise AssertionError("JWT must not be sent to custom session verifier")
+
+    class Auth:
+        def get_user(self, token):
+            calls["supabase"] += 1
+            assert token == "header.payload.signature"
+            class User:
+                id = "legacy-user-id"
+            class Response:
+                user = User()
+            return Response()
+
+    class Client:
+        auth = Auth()
+
+    monkeypatch.setattr(auth, "verify_session_token", unexpected_custom)
+    monkeypatch.setattr(auth, "auth_client", lambda: Client())
+    credentials = HTTPAuthorizationCredentials(scheme="Bearer", credentials="header.payload.signature")
+    assert auth.require_user(credentials) == {"user_id": "legacy-user-id", "auth_method": "supabase"}
+    assert calls == {"custom": 0, "supabase": 1}
