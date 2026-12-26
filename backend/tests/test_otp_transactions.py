@@ -78,6 +78,13 @@ def test_success_consumes_otp_and_creates_session_together(challenge):
             (result[3], challenge["challenge_id"]),
         ).fetchone()
     assert consumed is not None and session_count == 1
+    replay = verify(challenge, challenge["otp_hash"])
+    assert replay[0] == "consumed"
+    with psycopg.connect(DATABASE_URL) as conn:
+        assert conn.execute(
+            "select count(*) from satyam_private.login_sessions where user_id=%s",
+            (challenge["user_id"],),
+        ).fetchone()[0] == 1
 
 
 def test_parallel_correct_submissions_issue_exactly_one_session(challenge):
@@ -105,3 +112,21 @@ def test_expired_and_already_consumed_challenges_are_rejected(challenge):
             (challenge["challenge_id"],),
         )
     assert verify(challenge, challenge["otp_hash"])[0] == "expired"
+
+
+def test_unknown_challenge_does_not_create_a_session(challenge):
+    missing_id = uuid4()
+    token_hash = uuid4().hex * 2
+    with psycopg.connect(DATABASE_URL) as conn:
+        result = conn.execute(
+            """select * from satyam_private.verify_otp_and_create_session(
+                %s, %s, %s, now() + interval '1 hour', 'pytest', null
+            )""",
+            (missing_id, challenge["otp_hash"], token_hash),
+        ).fetchone()
+    assert result[0] == "invalid"
+    with psycopg.connect(DATABASE_URL) as conn:
+        assert conn.execute(
+            "select count(*) from satyam_private.login_sessions where user_id=%s",
+            (challenge["user_id"],),
+        ).fetchone()[0] == 0
