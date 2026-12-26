@@ -4,7 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials
 from app.core import require_user, settings
-from app.core.auth import bearer
+from app.core.auth import bearer, classify_bearer_token
 from app.core.custom_auth import send_login_otp, verify_login_otp, revoke_session_token
 from app.provider import close_provider_client, stream_completion
 from app.schemas import ChatRequest, SendOtpRequest, VerifyOtpRequest
@@ -58,15 +58,16 @@ def logout(credentials: HTTPAuthorizationCredentials | None = Depends(bearer)):
     if credentials is None or credentials.scheme.lower() != "bearer":
         raise HTTPException(status_code=401, detail="Bearer access token required")
     token = credentials.credentials
-    # Custom opaque tokens are revoked server-side. Legacy Supabase JWT logout
-    # remains a client-side sign-out during dual-support; no false server-revoke claim.
-    if len(token) == 43 and token.count(".") == 0:
+    # Keep logout routing identical to require_user: token shape selects exactly
+    # one auth system; a custom-session failure never falls through to JWT.
+    token_type = classify_bearer_token(token)
+    if token_type == "custom_session":
         try:
             revoked = revoke_session_token(token)
         except Exception as exc:
             raise HTTPException(status_code=401, detail="Invalid or expired session") from exc
         return {"success": True, "server_revoked": revoked}
-    if token.count(".") == 2:
+    if token_type == "supabase_jwt":
         return {"success": True, "server_revoked": False, "client_sign_out_required": True}
     raise HTTPException(status_code=401, detail="Invalid bearer token")
 
