@@ -153,8 +153,8 @@ def test_expired_session_is_rejected(disposable_session_db):
     with psycopg.connect(database_url) as conn:
         conn.execute(
             """insert into satyam_private.login_sessions
-               (user_id, session_token_hash, expires_at)
-               values (%s, %s, now() - interval '1 second')""",
+               (user_id, session_token_hash, created_at, expires_at)
+               values (%s, %s, now() - interval '2 hours', now() - interval '1 second')""",
             (user_id, token_hash),
         )
         result = conn.execute(
