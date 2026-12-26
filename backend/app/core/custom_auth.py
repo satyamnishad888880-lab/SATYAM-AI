@@ -6,6 +6,7 @@ OTP_PEPPER, RESEND_API_KEY, or raw session tokens to the browser or logs.
 from __future__ import annotations
 
 import secrets
+from uuid import uuid4
 from datetime import datetime, timedelta, timezone
 from email_validator import validate_email, EmailNotValidError
 import httpx
@@ -49,7 +50,7 @@ def send_login_otp(email: str) -> dict:
     normalized = normalize_email(email)
     code = f"{secrets.randbelow(1_000_000):06d}"
     digest = otp_hmac(code, cfg.otp_pepper.encode("utf-8"))
-    challenge_id = secrets.token_hex(16)
+    challenge_id = uuid4()
 
     # Reserve quota and create the challenge in one PostgreSQL transaction.
     # A generic response prevents account-existence disclosure.
@@ -66,7 +67,7 @@ def send_login_otp(email: str) -> dict:
             )
             user = cur.fetchone()
             if not quota or not user:
-                return GENERIC_SEND_RESPONSE
+                return {"challenge_id": str(challenge_id), **GENERIC_SEND_RESPONSE}
             cur.execute(
                 """insert into satyam_private.otp_verifications
                    (id, user_id, email_normalized, purpose, otp_hash, expires_at)
@@ -96,7 +97,7 @@ def send_login_otp(email: str) -> dict:
                 (challenge_id,),
             )
         raise RuntimeError("Email delivery failed")
-    return {"challenge_id": challenge_id, **GENERIC_SEND_RESPONSE}
+    return {"challenge_id": str(challenge_id), **GENERIC_SEND_RESPONSE}
 
 
 def verify_login_otp(challenge_id: str, code: str) -> dict:
