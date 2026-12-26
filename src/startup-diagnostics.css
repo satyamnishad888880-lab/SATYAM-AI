@@ -1,9 +1,14 @@
-
 /* Startup recovery and diagnostics */
 .startup-error-screen{min-height:100vh;display:grid;place-items:center;padding:22px;background:radial-gradient(ellipse at 50% 0%,rgba(31,112,166,.2),transparent 48%),#070b14;color:#e8f1ff}
-.startup-error-card{width:min(100%,440px);padding:28px;border:1px solid rgba(239,112,120,.28);border-radius:16px;background:linear-gradient(150deg,#101d30,#09111e);box-shadow:0 24px 80px rgba(0,0,0,.4)}
+.startup-error-card{width:min(100%,440px);max-height:calc(100vh - 32px);overflow:auto;padding:28px;border:1px solid rgba(239,112,120,.28);border-radius:16px;background:linear-gradient(150deg,#101d30,#09111e);box-shadow:0 24px 80px rgba(0,0,0,.4)}
 .startup-error-eyebrow{font:9px 'DM Mono',monospace;letter-spacing:1.4px;color:#83cde2}
 .startup-error-card h1{font-size:26px;margin:18px 0 9px}
 .startup-error-card p,.startup-error-card small{color:#91a5bd;font-size:11px;line-height:1.7}
 .startup-error-card .primary-btn,.startup-error-card .secondary-btn{margin:14px 8px 4px 0}
 .startup-error-card small{display:block;margin-top:16px}
+.startup-diagnostics-actions{display:flex;flex-wrap:wrap;gap:6px}
+.startup-diagnostics-feedback{padding:9px 11px;border:1px solid rgba(131,205,226,.28);border-radius:8px;background:rgba(31,112,166,.12)}
+.startup-event-summary{margin-top:18px;padding-top:14px;border-top:1px solid rgba(145,165,189,.2)}
+.startup-event-summary h2{font-size:13px;margin:0 0 9px;color:#c8d9eb}
+.startup-event-summary ul{margin:0;padding-left:18px;display:grid;gap:7px}
+.startup-event-summary li{font:10px/1.6 'DM Mono',monospace;color:#b5c8dd;overflow-wrap:anywhere}
