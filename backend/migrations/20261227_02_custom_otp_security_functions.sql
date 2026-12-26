@@ -329,6 +329,15 @@ grant execute on function satyam_private.rotate_login_session(text, text, timest
 grant execute on function satyam_private.revoke_login_session(text) to service_role;
 grant execute on function satyam_private.verify_login_session(text) to service_role;
 
+-- Contract: OTP login MUST call verify_otp_and_create_session(). It consumes
+-- the challenge and inserts the first session in the same transaction. The
+-- standalone create_login_session() is service-role-only for trusted internal
+-- flows; it is not a substitute for OTP verification during login.
+comment on function satyam_private.verify_otp_and_create_session(uuid, text, text, timestamptz, text, text)
+    is 'Atomic OTP verification, one-time consumption, and initial session issuance';
+comment on function satyam_private.create_login_session(uuid, text, timestamptz, text, text)
+    is 'Trusted service-role helper; OTP login must use verify_otp_and_create_session';
+
 commit;
 
 -- IMPORTANT SECURITY NOTES:
