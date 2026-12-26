@@ -62,3 +62,53 @@ def test_logout_requires_bearer(monkeypatch):
             raise AssertionError("Missing bearer must be rejected")
     finally:
         settings.cache_clear()
+
+
+
+def test_logout_routes_custom_token_without_fixed_length(monkeypatch):
+    main = _main(monkeypatch)
+    called = []
+    monkeypatch.setattr(main, "revoke_session_token", lambda token: called.append(token) or True)
+    credentials = HTTPAuthorizationCredentials(scheme="Bearer", credentials="opaque-token")
+    try:
+        assert main.logout(credentials) == {"success": True, "server_revoked": True}
+        assert called == ["opaque-token"]
+    finally:
+        settings.cache_clear()
+
+
+def test_logout_jwt_requires_client_signout_and_does_not_revoke(monkeypatch):
+    main = _main(monkeypatch)
+    called = []
+    monkeypatch.setattr(main, "revoke_session_token", lambda token: called.append(token) or True)
+    credentials = HTTPAuthorizationCredentials(
+        scheme="Bearer", credentials="header.payload.signature"
+    )
+    try:
+        assert main.logout(credentials) == {
+            "success": True,
+            "server_revoked": False,
+            "client_sign_out_required": True,
+        }
+        assert called == []
+    finally:
+        settings.cache_clear()
+
+
+def test_logout_rejects_malformed_token_shape(monkeypatch):
+    main = _main(monkeypatch)
+    called = []
+    monkeypatch.setattr(main, "revoke_session_token", lambda token: called.append(token) or True)
+    credentials = HTTPAuthorizationCredentials(
+        scheme="Bearer", credentials="header..signature"
+    )
+    try:
+        try:
+            main.logout(credentials)
+        except HTTPException as exc:
+            assert exc.status_code == 401
+        else:
+            raise AssertionError("Malformed token must be rejected")
+        assert called == []
+    finally:
+        settings.cache_clear()
