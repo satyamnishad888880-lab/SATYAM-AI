@@ -30,7 +30,7 @@ export default class ErrorBoundary extends React.Component {
 
   downloadDiagnostics = () => {
     try {
-      if (typeof Blob === "undefined" || typeof URL?.createObjectURL !== "function") {
+      if (typeof Blob === "undefined" || typeof URL === "undefined" || typeof URL.createObjectURL !== "function") {
         throw new Error("Download is not supported in this WebView.");
       }
       const link = document.createElement("a");
