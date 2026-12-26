@@ -1,11 +1,41 @@
 import { isSupabaseConfigured, supabase } from "./supabase.js";
+import { App } from "@capacitor/app";
+import { Capacitor } from "@capacitor/core";
 
 let subscription = null;
 const listeners = new Set();
+let nativeDeepLinkListener = null;
+let initialUrlHandled = false;
 
 function emitAuthState(event, session) {
   const state = { event, session, user: session?.user ?? null };
   for (const listener of listeners) listener(state);
+}
+
+async function handleNativeAuthUrl(rawUrl) {
+  if (!supabase || typeof rawUrl !== "string") return false;
+  let url;
+  try { url = new URL(rawUrl); } catch { return false; }
+  if (url.protocol !== "satyamai:" || url.hostname !== "login-callback") return false;
+  // Supabase PKCE magic links return a one-time ?code=...; exchange it for the
+  // same persisted session used by the browser flow. Never log the callback URL.
+  const { error } = await supabase.auth.exchangeCodeForSession(rawUrl);
+  if (error) throw error;
+  return true;
+}
+
+if (Capacitor.isNativePlatform() && supabase) {
+  nativeDeepLinkListener = App.addListener("appUrlOpen", ({ url }) => {
+    void handleNativeAuthUrl(url).catch(() => {
+      // Do not expose authorization codes or callback URLs in logs/UI.
+    });
+  });
+  void App.getLaunchUrl().then(({ url } = {}) => {
+    if (url && !initialUrlHandled) {
+      initialUrlHandled = true;
+      return handleNativeAuthUrl(url);
+    }
+  }).catch(() => {});
 }
 
 async function getAccessToken() {
@@ -32,7 +62,6 @@ function onAuthStateChange(callback) {
 
   if (!subscription) {
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
-      // Keep this callback synchronous; consumers should schedule their own async work.
       emitAuthState(event, session);
     });
     subscription = data.subscription;
