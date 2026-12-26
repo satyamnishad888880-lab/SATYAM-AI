@@ -51,8 +51,8 @@ def test_logout_revokes_custom_token(monkeypatch):
         settings.cache_clear()
 
 
-def test_logout_requires_bearer():
-    main = _main({})
+def test_logout_requires_bearer(monkeypatch):
+    main = _main(monkeypatch)
     try:
         try:
             main.logout(None)
