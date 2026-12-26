@@ -12,18 +12,23 @@ create index login_sessions_family_active_idx
     on satyam_private.login_sessions (family_id, expires_at desc)
     where revoked_at is null;
 
--- OTP verification is one database transaction. The challenge row lock
--- serializes parallel attempts and parallel successful submissions.
--- p_candidate_hash must be HMAC-SHA-256(code, server-side pepper) computed by
--- the backend. The pepper never enters PostgreSQL.
-create or replace function satyam_private.verify_otp_challenge(
+-- OTP verification and initial session issuance are one atomic database
+-- function call/transaction. The backend generates a 256-bit raw token and
+-- passes only its SHA-256 hash; the raw token never enters PostgreSQL.
+-- Row locking serializes parallel attempts and successful submissions.
+create or replace function satyam_private.verify_otp_and_create_session(
     p_challenge_id uuid,
-    p_candidate_hash text
+    p_candidate_hash text,
+    p_token_hash text,
+    p_expires_at timestamptz,
+    p_user_agent text default null,
+    p_ip_hash text default null
 )
 returns table (
     result text,
     verified_user_id uuid,
-    verified_email text
+    verified_email text,
+    new_session_id uuid
 )
 language plpgsql
 security invoker
@@ -31,10 +36,13 @@ set search_path = pg_catalog, satyam_private
 as $$
 declare
     v_challenge satyam_private.otp_verifications%rowtype;
+    v_session_id uuid;
 begin
     if p_candidate_hash is null or length(p_candidate_hash) <> 64
-       or p_candidate_hash !~ '^[0-9a-f]{64}$' then
-        return query select 'invalid'::text, null::uuid, null::text;
+       or p_candidate_hash !~ '^[0-9a-f]{64}$'
+       or p_token_hash is null or p_token_hash !~ '^[0-9a-f]{64}$'
+       or p_expires_at is null or p_expires_at <= clock_timestamp() then
+        return query select 'invalid'::text, null::uuid, null::text, null::uuid;
         return;
     end if;
 
@@ -44,23 +52,23 @@ begin
      for update;
 
     if not found then
-        return query select 'invalid'::text, null::uuid, null::text;
+        return query select 'invalid'::text, null::uuid, null::text, null::uuid;
         return;
     end if;
 
     if v_challenge.consumed_at is not null then
-        return query select 'consumed'::text, null::uuid, null::text;
+        return query select 'consumed'::text, null::uuid, null::text, null::uuid;
         return;
     end if;
 
     if v_challenge.locked_at is not null
        or v_challenge.attempt_count >= v_challenge.max_attempts then
-        return query select 'locked'::text, null::uuid, null::text;
+        return query select 'locked'::text, null::uuid, null::text, null::uuid;
         return;
     end if;
 
     if v_challenge.expires_at <= clock_timestamp() then
-        return query select 'expired'::text, null::uuid, null::text;
+        return query select 'expired'::text, null::uuid, null::text, null::uuid;
         return;
     end if;
 
@@ -75,10 +83,23 @@ begin
          where id = p_challenge_id;
 
         if v_challenge.attempt_count + 1 >= v_challenge.max_attempts then
-            return query select 'locked'::text, null::uuid, null::text;
+            return query select 'locked'::text, null::uuid, null::text, null::uuid;
         else
-            return query select 'invalid'::text, null::uuid, null::text;
+            return query select 'invalid'::text, null::uuid, null::text, null::uuid;
         end if;
+        return;
+    end if;
+
+    -- Do not consume an OTP for a disabled/missing account. Signup flow must
+    -- create/resolve the user row before this function is called.
+    perform 1
+      from satyam_private.users
+     where id = v_challenge.user_id
+       and status = 'active'
+     for key share;
+
+    if not found then
+        return query select 'invalid_user'::text, null::uuid, null::text, null::uuid;
         return;
     end if;
 
@@ -89,14 +110,23 @@ begin
        and locked_at is null;
 
     if not found then
-        return query select 'consumed'::text, null::uuid, null::text;
+        return query select 'consumed'::text, null::uuid, null::text, null::uuid;
         return;
     end if;
 
+    insert into satyam_private.login_sessions (
+        user_id, session_token_hash, expires_at, user_agent, ip_hash
+    ) values (
+        v_challenge.user_id, p_token_hash, p_expires_at, p_user_agent, p_ip_hash
+    )
+    returning id into v_session_id;
+
+    -- The OTP consume and session insert commit or roll back together.
     return query select
         'verified'::text,
         v_challenge.user_id,
-        v_challenge.email_normalized;
+        v_challenge.email_normalized,
+        v_session_id;
 end;
 $$;
 
@@ -282,7 +312,9 @@ begin
 end;
 $$;
 
-revoke all on function satyam_private.verify_otp_challenge(uuid, text)
+revoke all on function satyam_private.verify_otp_and_create_session(uuid, text, text, timestamptz, text, text)
+    from public, anon, authenticated;
+revoke all on function satyam_private.create_login_session(uuid, text, timestamptz, text, text)
     from public, anon, authenticated;
 revoke all on function satyam_private.rotate_login_session(text, text, timestamptz, text, text)
     from public, anon, authenticated;
@@ -291,7 +323,8 @@ revoke all on function satyam_private.revoke_login_session(text)
 revoke all on function satyam_private.verify_login_session(text)
     from public, anon, authenticated;
 
-grant execute on function satyam_private.verify_otp_challenge(uuid, text) to service_role;
+grant execute on function satyam_private.verify_otp_and_create_session(uuid, text, text, timestamptz, text, text) to service_role;
+grant execute on function satyam_private.create_login_session(uuid, text, timestamptz, text, text) to service_role;
 grant execute on function satyam_private.rotate_login_session(text, text, timestamptz, text, text) to service_role;
 grant execute on function satyam_private.revoke_login_session(text) to service_role;
 grant execute on function satyam_private.verify_login_session(text) to service_role;
