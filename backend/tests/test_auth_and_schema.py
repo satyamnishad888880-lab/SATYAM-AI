@@ -17,9 +17,11 @@ def test_missing_bearer_is_rejected():
 
 
 def test_identity_is_derived_from_verified_supabase_user(monkeypatch):
+    jwt_token = "header.payload.signature"
+
     class Auth:
         def get_user(self, token):
-            assert token == "verified-token"
+            assert token == jwt_token
 
             class User:
                 id = "verified-user-id"
@@ -34,7 +36,7 @@ def test_identity_is_derived_from_verified_supabase_user(monkeypatch):
 
     monkeypatch.setattr(auth, "auth_client", lambda: Client())
     credentials = HTTPAuthorizationCredentials(
-        scheme="Bearer", credentials="verified-token"
+        scheme="Bearer", credentials=jwt_token
     )
     assert core.require_user(credentials) == {"user_id": "verified-user-id"}
 
