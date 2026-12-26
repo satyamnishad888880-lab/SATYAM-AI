@@ -1,4 +1,5 @@
 import { errorFromResponse, toApiError } from "./errors.js";
+import { recordSafeFailure } from "./startupDiagnostics.js";
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
 
@@ -44,6 +45,7 @@ async function authorizedStreamRequest({ url, body, signal, apiKey }) {
     throw toApiError(error);
   }
 
+  if (!response.ok) recordSafeFailure({ type: "http.failure", check: "chat.api", statusCode: response.status });
   if (response.status === 401) {
     throw errorFromResponse(401, { code: "UNAUTHORIZED", message: "Your session expired. Please sign in again." });
   }
@@ -58,7 +60,10 @@ async function authorizedStreamRequest({ url, body, signal, apiKey }) {
 export async function* streamChat({
   conversationId, message, attachments = [], responseStyle = "adaptive", apiKey, signal
 }) {
-  if (!API_BASE) throw new Error("Backend URL is not configured. Set VITE_API_BASE_URL.");
+  if (!API_BASE) {
+    recordSafeFailure({ type: "startup.failure", check: "api.config", error: Object.assign(new Error("Missing configuration"), { name: "ConfigError" }) });
+    throw new Error("Backend URL is not configured. Set VITE_API_BASE_URL.");
+  }
 
   let response;
   try {
@@ -69,6 +74,7 @@ export async function* streamChat({
       signal
     });
   } catch (error) {
+    recordSafeFailure({ type: "http.failure", check: "chat.api", error });
     throw toApiError(error);
   }
   if (!response.body) throw new Error("This browser does not support streaming responses.");
