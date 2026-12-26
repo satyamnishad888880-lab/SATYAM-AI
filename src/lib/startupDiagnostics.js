@@ -33,13 +33,14 @@ function safeSource(value) {
 }
 function safeComponentTrail(value) {
   const names = String(value || "").split("\n").map((line) => {
-    const match = line.match(/(?:at\\s+)([A-Za-z0-9_$.[\\]-]+)/);
+    const match = line.match(/^\\s*(?:at|in)\\s+([A-Za-z0-9_$.-]+)/);
     return match ? safeIdentifier(match[1]) : "";
   }).filter(Boolean).slice(0, 5);
   return names.length ? names.join(" > ") : "unknown";
 }
 function safeReasonCode(error) {
   const name = String(error?.name || "");
+  if (name === "ConfigError") return "config_missing";
   const message = String(error?.message || "").toLowerCase();
   if (name === "SyntaxError") return "syntax_error";
   if (name === "ReferenceError") return "reference_error";
