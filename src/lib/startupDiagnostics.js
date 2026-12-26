@@ -11,7 +11,8 @@ const SAFE_EVENT_TYPES = new Set([
 const SAFE_DETAIL_KEYS = new Set([
   "name", "component", "componentTrail", "source", "line", "column",
   "platform", "native", "viewport", "rootFound", "supabaseConfigured",
-  "apiConfigured", "reasonCode", "check", "statusCode"
+  "apiConfigured", "reasonCode", "check", "failingCheck", "statusCode",
+  "httpStatus"
 ]);
 const SAFE_REASON_CODES = new Set([
   "syntax_error", "type_error", "reference_error", "module_load_error",
@@ -48,8 +49,12 @@ function safeReasonCode(error) {
   if (name === "ReferenceError") return "reference_error";
   if (name === "TypeError") return "type_error";
   if (/failed to fetch|networkerror|network request failed|load failed/.test(message)) return "network_error";
-  if (/dynamically imported module|importing a module script failed|chunkloaderror/.test(message)) return "module_load_error";
+  if (/dynamically imported module|importing a module script failed|chunkloaderror|module script/.test(message)) return "module_load_error";
   return "unclassified_error";
+}
+function safeStatus(value) {
+  const status = Number(value);
+  return Number.isInteger(status) && status >= 100 && status <= 599 ? status : null;
 }
 function safeDetail(key, value) {
   if (!SAFE_DETAIL_KEYS.has(key)) return undefined;
@@ -57,9 +62,9 @@ function safeDetail(key, value) {
   if (key === "componentTrail") return safeComponentTrail(value);
   if (key === "source") return safeSource(value);
   if (key === "line" || key === "column") return Number.isFinite(Number(value)) && Number(value) > 0 ? Number(value) : null;
-  if (key === "statusCode") return Number.isInteger(Number(value)) && Number(value) >= 100 && Number(value) <= 599 ? Number(value) : null;
+  if (key === "statusCode" || key === "httpStatus") return value == null ? null : safeStatus(value);
   if (key === "reasonCode") return SAFE_REASON_CODES.has(value) ? value : "unclassified_error";
-  if (key === "check") return SAFE_CHECKS.has(value) ? value : "startup.window";
+  if (key === "check" || key === "failingCheck") return SAFE_CHECKS.has(value) ? value : "startup.window";
   if (["native", "rootFound", "supabaseConfigured", "apiConfigured"].includes(key)) return Boolean(value);
   if (key === "platform") return ["web", "android", "ios"].includes(String(value).toLowerCase()) ? String(value).toLowerCase() : "unknown";
   if (key === "viewport") return /^\d{1,5}x\d{1,5}$/.test(String(value)) ? String(value) : "unknown";
@@ -77,10 +82,13 @@ export function recordStartupEvent(type, detail = {}) {
   return entries[entries.length - 1];
 }
 export function recordSafeFailure({ type = "startup.failure", check, error, component, componentStack, statusCode } = {}) {
-  const reasonCode = statusCode ? "http_error" : safeReasonCode(error);
+  const httpStatus = safeStatus(statusCode);
+  const failingCheck = SAFE_CHECKS.has(check) ? check : "startup.window";
+  const reasonCode = httpStatus !== null ? "http_error" : safeReasonCode(error);
   return recordStartupEvent(type, {
-    check, name: error?.name || "Error", reasonCode, component,
-    componentTrail: componentStack, statusCode
+    check: failingCheck, failingCheck, name: error?.name || "Error", reasonCode,
+    component: component || "unknown", componentTrail: componentStack || "",
+    statusCode: httpStatus, httpStatus
   });
 }
 export function getStartupDiagnostics() {
@@ -107,7 +115,8 @@ export function installStartupDiagnostics() {
   });
   window.addEventListener("error", (event) => {
     recordSafeFailure({
-      type: "startup.failure", check: "startup.window", error: event.error || { name: "WindowError", message: event.message },
+      type: "startup.failure", check: "startup.window",
+      error: event.error || { name: "WindowError", message: event.message },
       statusCode: event.error?.status || event.error?.response?.status
     });
     recordStartupEvent("window.error", {
@@ -124,6 +133,6 @@ export function installStartupDiagnostics() {
   const supabaseConfigured = Boolean(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY);
   const apiConfigured = Boolean(import.meta.env.VITE_API_BASE_URL);
   recordStartupEvent("environment", { supabaseConfigured, apiConfigured });
-  if (!supabaseConfigured) recordStartupEvent("startup.failure", { check: "supabase.config", reasonCode: "config_missing" });
-  if (!apiConfigured) recordStartupEvent("startup.failure", { check: "api.config", reasonCode: "config_missing" });
+  if (!supabaseConfigured) recordSafeFailure({ type: "startup.failure", check: "supabase.config", error: Object.assign(new Error("Missing configuration"), { name: "ConfigError" }) });
+  if (!apiConfigured) recordSafeFailure({ type: "startup.failure", check: "api.config", error: Object.assign(new Error("Missing configuration"), { name: "ConfigError" }) });
 }
