@@ -4,6 +4,9 @@ These tests are intentionally gated until backend/app/core/auth.py exposes
 verify_session_token(raw_token), backed by the private server-side session
 verifier. They must not fall back to Supabase Auth or trust request-body IDs.
 """
+import os
+from uuid import uuid4
+
 import pytest
 from fastapi import HTTPException
 from fastapi.security import HTTPAuthorizationCredentials
@@ -68,3 +71,100 @@ def test_malformed_bearer_token_is_rejected(monkeypatch):
     )
     with pytest.raises(HTTPException):
         auth.require_user(credentials)
+
+
+@pytest.fixture
+def disposable_session_db():
+    database_url = os.getenv("TEST_DATABASE_URL")
+    if not database_url:
+        pytest.skip("TEST_DATABASE_URL is not configured; disposable DB tests only")
+    psycopg = pytest.importorskip("psycopg")
+    user_id = uuid4()
+    with psycopg.connect(database_url) as conn:
+        conn.execute(
+            "insert into satyam_private.users (id, email) values (%s, %s)",
+            (user_id, f"{user_id}@example.test"),
+        )
+    yield psycopg, database_url, user_id
+    with psycopg.connect(database_url) as conn:
+        conn.execute("delete from satyam_private.users where id=%s", (user_id,))
+
+
+def _create_db_session(db, user_id, token_hash):
+    psycopg, database_url, _ = db
+    with psycopg.connect(database_url) as conn:
+        return conn.execute(
+            """select * from satyam_private.create_login_session(
+                %s, %s, now() + interval '1 hour', 'pytest', null
+            )""",
+            (user_id, token_hash),
+        ).fetchone()
+
+
+def test_rotation_revokes_old_token_and_reuse_revokes_family(disposable_session_db):
+    db = disposable_session_db
+    psycopg, database_url, user_id = db
+    old_hash = uuid4().hex * 2
+    new_hash = uuid4().hex * 2
+    assert _create_db_session(db, user_id, old_hash)[0] == "created"
+    with psycopg.connect(database_url) as conn:
+        rotated = conn.execute(
+            """select * from satyam_private.rotate_login_session(
+                %s, %s, now() + interval '1 hour', 'pytest', null
+            )""",
+            (old_hash, new_hash),
+        ).fetchone()
+    assert rotated[0] == "rotated"
+    with psycopg.connect(database_url) as conn:
+        replay = conn.execute(
+            """select * from satyam_private.rotate_login_session(
+                %s, %s, now() + interval '1 hour', 'pytest', null
+            )""",
+            (old_hash, uuid4().hex * 2),
+        ).fetchone()
+    assert replay[0] == "reuse_detected"
+    with psycopg.connect(database_url) as conn:
+        active = conn.execute(
+            """select count(*) from satyam_private.login_sessions
+                where user_id=%s and revoked_at is null""",
+            (user_id,),
+        ).fetchone()[0]
+    assert active == 0
+
+
+def test_logout_revokes_session(disposable_session_db):
+    db = disposable_session_db
+    psycopg, database_url, user_id = db
+    token_hash = uuid4().hex * 2
+    assert _create_db_session(db, user_id, token_hash)[0] == "created"
+    with psycopg.connect(database_url) as conn:
+        assert conn.execute(
+            "select satyam_private.revoke_login_session(%s)", (token_hash,)
+        ).fetchone()[0] is True
+        result = conn.execute(
+            "select * from satyam_private.verify_login_session(%s)", (token_hash,)
+        ).fetchone()
+    assert result[0] == "reuse_detected"
+
+
+def test_expired_session_is_rejected(disposable_session_db):
+    psycopg, database_url, user_id = disposable_session_db
+    token_hash = uuid4().hex * 2
+    with psycopg.connect(database_url) as conn:
+        conn.execute(
+            """insert into satyam_private.login_sessions
+               (user_id, session_token_hash, expires_at)
+               values (%s, %s, now() - interval '1 second')""",
+            (user_id, token_hash),
+        )
+        result = conn.execute(
+            "select * from satyam_private.verify_login_session(%s)", (token_hash,)
+        ).fetchone()
+    assert result[0] == "expired"
+
+
+def test_non_bearer_authorization_is_rejected():
+    credentials = HTTPAuthorizationCredentials(scheme="Basic", credentials="anything")
+    with pytest.raises(HTTPException) as error:
+        auth.require_user(credentials)
+    assert error.value.status_code == 401
