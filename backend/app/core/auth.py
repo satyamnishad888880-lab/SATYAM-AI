@@ -40,6 +40,6 @@ def require_user(credentials: HTTPAuthorizationCredentials | None = Depends(bear
         verified = auth_client().auth.get_user(token).user
         if verified is None or not verified.id:
             raise ValueError("Supabase Auth returned no verified user")
-        return {"user_id": str(verified.id), "auth_method": "supabase"}
+        return {"user_id": str(verified.id)}
     except Exception as exc:
         raise HTTPException(status_code=401, detail="Invalid or expired bearer token") from exc
