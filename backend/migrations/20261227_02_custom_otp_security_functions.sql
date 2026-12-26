@@ -117,7 +117,33 @@ declare
     v_user_id uuid;
     v_session_id uuid;
 begin
-    if p_token_hash is null or p_token_hash !~ '^[0-9a-f]{64}$'-- Initial session issuance and rotation are transactional. The backend
+    if p_token_hash is null or p_token_hash !~ '^[0-9a-f]{64}$'
+       or p_expires_at <= clock_timestamp() then
+        return query select 'invalid'::text, null::uuid;
+        return;
+    end if;
+
+    select id into v_user_id
+      from satyam_private.users
+     where id = p_user_id and status = 'active'
+     for key share;
+
+    if not found then
+        return query select 'invalid_user'::text, null::uuid;
+        return;
+    end if;
+
+    insert into satyam_private.login_sessions (
+        user_id, session_token_hash, expires_at, user_agent, ip_hash
+    ) values (
+        v_user_id, p_token_hash, p_expires_at, p_user_agent, p_ip_hash
+    ) returning id into v_session_id;
+
+    return query select 'created'::text, v_session_id;
+end;
+$$;
+
+-- Initial session issuance and rotation are transactional. The backend
 -- supplies only SHA-256(token); raw tokens are never passed to SQL.
 create or replace function satyam_private.rotate_login_session(
     p_old_token_hash text,
