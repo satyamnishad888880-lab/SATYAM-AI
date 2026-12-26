@@ -96,7 +96,7 @@ def send_login_otp(email: str) -> dict:
                     where id=%s and consumed_at is null""",
                 (challenge_id,),
             )
-        raise RuntimeError("Email delivery failed")
+        return {"challenge_id": str(challenge_id), **GENERIC_SEND_RESPONSE}
     return {"challenge_id": str(challenge_id), **GENERIC_SEND_RESPONSE}
 
 
