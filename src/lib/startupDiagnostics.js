@@ -33,8 +33,10 @@ function safeSource(value) {
 }
 function safeComponentTrail(value) {
   const names = String(value || "").split("\n").map((line) => {
-    const match = line.match(/^\\s*(?:at|in)\\s+([A-Za-z0-9_$.-]+)/);
-    return match ? safeIdentifier(match[1]) : "";
+    const trimmed = line.trim();
+    const candidate = trimmed.startsWith("at ") ? trimmed.slice(3).split(/[ (]/)[0]
+      : trimmed.startsWith("in ") ? trimmed.slice(3).split(/[ (]/)[0] : "";
+    return /^[A-Za-z][A-Za-z0-9_$.-]{0,79}$/.test(candidate) ? candidate : "";
   }).filter(Boolean).slice(0, 5);
   return names.length ? names.join(" > ") : "unknown";
 }
