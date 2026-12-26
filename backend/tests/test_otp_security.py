@@ -58,9 +58,26 @@ def test_sql_draft_has_atomic_security_contracts():
     sql_path = Path(__file__).parents[1] / "migrations" / "20261227_02_custom_otp_security_functions.sql"
     sql = sql_path.read_text(encoding="utf-8").lower()
     assert "for update" in sql
+    assert "verify_otp_and_create_session" in sql
     assert "create_login_session" in sql
+    assert "revoke all on function satyam_private.create_login_session" in sql
+    assert "grant execute on function satyam_private.create_login_session" in sql
+    assert "revoke all on function satyam_private.verify_otp_and_create_session" in sql
+    assert "grant execute on function satyam_private.verify_otp_and_create_session" in sql
     assert "attempt_count + 1 >= max_attempts" in sql
     assert "consumed_at = clock_timestamp()" in sql
     assert "family_id" in sql
     assert "reuse_detected" in sql
     assert "revoke_login_session" in sql
+
+
+def test_otp_login_uses_one_atomic_database_function():
+    sql_path = Path(__file__).parents[1] / "migrations" / "20261227_02_custom_otp_security_functions.sql"
+    sql = sql_path.read_text(encoding="utf-8").lower()
+    start = sql.index("create or replace function satyam_private.verify_otp_and_create_session")
+    end = sql.index("create or replace function satyam_private.create_login_session", start)
+    atomic_function = sql[start:end]
+    assert "for update" in atomic_function
+    assert "consumed_at = clock_timestamp()" in atomic_function
+    assert "insert into satyam_private.login_sessions" in atomic_function
+    assert "return query select" in atomic_function
