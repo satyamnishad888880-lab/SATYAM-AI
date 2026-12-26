@@ -45,7 +45,7 @@ function safeDetail(key, value) {
   if (key === "line" || key === "column") return Number.isFinite(Number(value)) && Number(value) > 0 ? Number(value) : null;
   if (key === "native" || key === "rootFound" || key === "supabaseConfigured" || key === "apiConfigured") return Boolean(value);
   if (key === "platform") return ["web", "android", "ios"].includes(String(value).toLowerCase()) ? String(value).toLowerCase() : "unknown";
-  if (key === "viewport") return /^\\d{1,5}x\\d{1,5}$/.test(String(value)) ? String(value) : "unknown";
+  if (key === "viewport") return /^\d{1,5}x\d{1,5}$/.test(String(value)) ? String(value) : "unknown";
   return undefined;
 }
 
