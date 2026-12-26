@@ -32,6 +32,8 @@ def test_otp_rejects_bad_codes_and_weak_peppers():
 def test_session_token_is_32_random_bytes_and_only_hash_is_db_value():
     issued = issue_session_token()
     assert len(hash_session_token(issued.raw_token)) == 64
+    import base64
+    assert len(base64.urlsafe_b64decode(issued.raw_token + "=")) == 32
     assert re.fullmatch(r"[A-Za-z0-9_-]{43}", issued.raw_token)
     assert re.fullmatch(r"[0-9a-f]{64}", issued.token_hash)
     assert issued.token_hash == hash_session_token(issued.raw_token)
@@ -49,13 +51,14 @@ def test_session_hash_rejects_malformed_or_wrong_length_token():
     with pytest.raises(ValueError):
         hash_session_token("not-a-token")
     with pytest.raises(ValueError):
-        hash_session_token("A" * 43)
+        hash_session_token("!" * 43)
 
 
 def test_sql_draft_has_atomic_security_contracts():
     sql_path = Path(__file__).parents[1] / "migrations" / "20261227_02_custom_otp_security_functions.sql"
     sql = sql_path.read_text(encoding="utf-8").lower()
     assert "for update" in sql
+    assert "create_login_session" in sql
     assert "attempt_count + 1 >= max_attempts" in sql
     assert "consumed_at = clock_timestamp()" in sql
     assert "family_id" in sql
