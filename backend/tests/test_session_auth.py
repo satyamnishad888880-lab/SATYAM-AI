@@ -219,3 +219,69 @@ def test_supabase_jwt_shape_uses_only_supabase_verifier(monkeypatch):
     credentials = HTTPAuthorizationCredentials(scheme="Bearer", credentials="header.payload.signature")
     assert auth.require_user(credentials) == {"user_id": "legacy-user-id"}
     assert calls == {"custom": 0, "supabase": 1}
+
+
+
+def test_custom_token_shape_does_not_depend_on_fixed_length(monkeypatch):
+    calls = []
+    monkeypatch.setattr(
+        auth, "verify_session_token",
+        lambda token: calls.append(token) or {"user_id": "short-shape-user"},
+    )
+    credentials = HTTPAuthorizationCredentials(
+        scheme="Bearer", credentials="opaque-token"
+    )
+    assert auth.require_user(credentials) == {"user_id": "short-shape-user"}
+    assert calls == ["opaque-token"]
+
+
+def test_malformed_token_shape_calls_neither_verifier(monkeypatch):
+    calls = {"custom": 0, "supabase": 0}
+
+    def custom(_token):
+        calls["custom"] += 1
+        raise AssertionError("Malformed token must not reach custom verifier")
+
+    class Auth:
+        def get_user(self, _token):
+            calls["supabase"] += 1
+            raise AssertionError("Malformed token must not reach Supabase")
+
+    class Client:
+        auth = Auth()
+
+    monkeypatch.setattr(auth, "verify_session_token", custom)
+    monkeypatch.setattr(auth, "auth_client", lambda: Client())
+    credentials = HTTPAuthorizationCredentials(
+        scheme="Bearer", credentials="bad.token.with.dot!"
+    )
+    with pytest.raises(HTTPException) as error:
+        auth.require_user(credentials)
+    assert error.value.status_code == 401
+    assert calls == {"custom": 0, "supabase": 0}
+
+
+def test_jwt_with_empty_segment_is_rejected_without_fallback(monkeypatch):
+    calls = {"custom": 0, "supabase": 0}
+
+    def custom(_token):
+        calls["custom"] += 1
+        raise AssertionError("Malformed JWT must not reach custom verifier")
+
+    class Auth:
+        def get_user(self, _token):
+            calls["supabase"] += 1
+            raise AssertionError("Malformed JWT must not reach Supabase")
+
+    class Client:
+        auth = Auth()
+
+    monkeypatch.setattr(auth, "verify_session_token", custom)
+    monkeypatch.setattr(auth, "auth_client", lambda: Client())
+    credentials = HTTPAuthorizationCredentials(
+        scheme="Bearer", credentials="header..signature"
+    )
+    with pytest.raises(HTTPException) as error:
+        auth.require_user(credentials)
+    assert error.value.status_code == 401
+    assert calls == {"custom": 0, "supabase": 0}
