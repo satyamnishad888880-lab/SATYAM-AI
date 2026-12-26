@@ -102,3 +102,12 @@ not yet been executed. SQL text equality for OTP digests is not guaranteed
 constant-time by PostgreSQL; retain this as a security-review blocker before
 production use. Frontend AuthGate must also be migrated only after backend
 integration and regression tests are reviewed.
+
+The current SQL grants in the draft are written for Supabase's
+`service_role` API role. A direct `DATABASE_URL` connection uses a PostgreSQL
+login role instead; before enabling this backend path, review and add narrowly
+scoped schema/table/function grants for that login role (or use a controlled
+server-side DB credential with equivalent privileges). Do not assume the
+Supabase service-role JWT automatically authenticates a direct PostgreSQL
+connection. This permission bridge is intentionally not applied to any live
+database in this draft.
