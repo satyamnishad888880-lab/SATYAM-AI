@@ -2,63 +2,103 @@ const MAX_ENTRIES = 40;
 const entries = [];
 let installed = false;
 
-function safeMessage(value) {
-  return String(value || "Unknown error")
-    .replace(/https?:\/\/[^\s"'<>]+/gi, "[url]")
-    .replace(/(?:Bearer\s+)[A-Za-z0-9._~+/-]+=*/gi, "Bearer [redacted]")
-    .replace(/(token|key|secret|authorization|otp|code)(\s*[:=]\s*)[^\s,;]+/gi, "$1$2[redacted]")
-    .slice(0, 240);
+const SAFE_EVENT_TYPES = new Set([
+  "startup",
+  "environment",
+  "dom.content.loaded",
+  "window.error",
+  "unhandledrejection",
+  "react.error.boundary",
+  "react.entry.loaded",
+  "react.root.rendered",
+  "startup.root.missing"
+]);
+
+const SAFE_DETAIL_KEYS = new Set([
+  "name",
+  "component",
+  "source",
+  "line",
+  "column",
+  "platform",
+  "native",
+  "viewport",
+  "rootFound",
+  "supabaseConfigured",
+  "apiConfigured"
+]);
+
+function safeIdentifier(value, fallback = "Error") {
+  const normalized = String(value || "").trim();
+  return /^[A-Za-z][A-Za-z0-9_$.-]{0,79}$/.test(normalized) ? normalized : fallback;
+}
+
+function safeSource(value) {
+  const filename = String(value || "").split(/[\\/]/).pop() || "";
+  return /^[A-Za-z0-9_.-]{1,100}$/.test(filename) ? filename : "unknown";
+}
+
+function safeDetail(key, value) {
+  if (!SAFE_DETAIL_KEYS.has(key)) return undefined;
+  if (key === "name" || key === "component") return safeIdentifier(value, key === "component" ? "unknown" : "Error");
+  if (key === "source") return safeSource(value);
+  if (key === "line" || key === "column") return Number.isFinite(Number(value)) && Number(value) > 0 ? Number(value) : null;
+  if (key === "native" || key === "rootFound" || key === "supabaseConfigured" || key === "apiConfigured") return Boolean(value);
+  if (key === "platform") return ["web", "android", "ios"].includes(String(value).toLowerCase()) ? String(value).toLowerCase() : "unknown";
+  if (key === "viewport") return /^\\d{1,5}x\\d{1,5}$/.test(String(value)) ? String(value) : "unknown";
+  return undefined;
 }
 
 export function recordStartupEvent(type, detail = {}) {
-  const entry = {
-    at: new Date().toISOString(),
-    type: safeMessage(type),
-    detail: Object.fromEntries(
-      Object.entries(detail).slice(0, 8).map(([key, value]) => [
-        safeMessage(key),
-        typeof value === "string" ? safeMessage(value) : value == null || typeof value === "number" || typeof value === "boolean" ? value : safeMessage(value?.name || typeof value)
-      ])
-    )
-  };
-  entries.push(entry);
+  const safeType = SAFE_EVENT_TYPES.has(type) ? type : "startup";
+  const safe = {};
+  for (const [key, value] of Object.entries(detail)) {
+    const clean = safeDetail(key, value);
+    if (clean !== undefined) safe[key] = clean;
+  }
+  entries.push({ at: new Date().toISOString(), type: safeType, detail: safe });
   if (entries.length > MAX_ENTRIES) entries.shift();
-  return entry;
+  return entries[entries.length - 1];
 }
 
 export function getStartupDiagnostics() {
   return {
     app: "SATYAM AI",
     capturedAt: new Date().toISOString(),
-    platform: typeof navigator !== "undefined" ? safeMessage(navigator.userAgent) : "unknown",
-    online: typeof navigator !== "undefined" ? navigator.onLine : null,
+    platform: typeof window !== "undefined" && window.Capacitor?.getPlatform
+      ? safeDetail("platform", window.Capacitor.getPlatform())
+      : "web",
+    online: typeof navigator !== "undefined" ? Boolean(navigator.onLine) : null,
     supabaseConfigured: Boolean(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY),
     apiConfigured: Boolean(import.meta.env.VITE_API_BASE_URL),
-    events: entries.slice()
+    events: entries.slice(-MAX_ENTRIES).map((entry) => ({
+      at: entry.at,
+      type: entry.type,
+      detail: { ...entry.detail }
+    }))
   };
 }
 
 export function installStartupDiagnostics() {
   if (installed || typeof window === "undefined") return;
   installed = true;
+  const platform = window.Capacitor?.getPlatform?.() || "web";
   recordStartupEvent("startup", {
-    platform: window.Capacitor?.getPlatform?.() || "web",
+    platform,
     native: Boolean(window.Capacitor?.isNativePlatform?.()),
     viewport: window.innerWidth + "x" + window.innerHeight
   });
   window.addEventListener("error", (event) => {
     recordStartupEvent("window.error", {
       name: event.error?.name || "Error",
-      message: safeMessage(event.message),
-      source: event.filename ? event.filename.split("/").pop() : "unknown",
-      line: Number(event.lineno) || null,
-      column: Number(event.colno) || null
+      source: event.filename,
+      line: event.lineno,
+      column: event.colno
     });
   });
   window.addEventListener("unhandledrejection", (event) => {
     recordStartupEvent("unhandledrejection", {
-      name: event.reason?.name || "UnhandledRejection",
-      message: safeMessage(event.reason?.message || event.reason)
+      name: event.reason?.name || "UnhandledRejection"
     });
   });
   window.addEventListener("DOMContentLoaded", () => {
