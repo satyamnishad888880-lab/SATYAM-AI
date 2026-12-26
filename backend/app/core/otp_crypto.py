@@ -14,6 +14,7 @@ from dataclasses import dataclass
 
 _OTP_RE = re.compile(r"^[0-9]{6}$")
 _SHA256_HEX_RE = re.compile(r"^[0-9a-f]{64}$")
+_SESSION_TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{43}$")
 
 
 def otp_hmac(code: str, pepper: bytes) -> str:
@@ -44,14 +45,14 @@ class IssuedSessionToken:
 
 def hash_session_token(raw_token: str) -> str:
     """Decode the URL-safe token and return SHA-256 hex of its 32 raw bytes."""
-    if not isinstance(raw_token, str) or not raw_token:
-        raise ValueError("Session token is required")
+    if not isinstance(raw_token, str) or not _SESSION_TOKEN_RE.fullmatch(raw_token):
+        raise ValueError("Session token must be canonical base64url for 32 bytes")
     try:
         padded = raw_token + "=" * (-len(raw_token) % 4)
         raw = base64.urlsafe_b64decode(padded.encode("ascii"))
     except (ValueError, UnicodeEncodeError) as exc:
         raise ValueError("Malformed session token") from exc
-    if len(raw) != 32:
+    if len(raw) != 32 or base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii") != raw_token:
         raise ValueError("Session token must encode exactly 32 bytes")
     return hashlib.sha256(raw).hexdigest()
 
