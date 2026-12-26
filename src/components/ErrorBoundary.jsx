@@ -23,7 +23,7 @@ export default class ErrorBoundary extends React.Component {
   static getDerivedStateFromError() { return { hasError: true }; }
   componentDidCatch(error, info) {
     const componentStack = info?.componentStack || "";
-    const firstComponent = componentStack.split("\n").map((line) => line.match(/(?:at\\s+)([A-Za-z0-9_$.[\\]-]+)/)?.[1]).find(Boolean);
+    const firstComponent = componentStack.split("\n").map((line) => line.match(/^\\s*(?:at|in)\\s+([A-Za-z0-9_$.-]+)/)?.[1]).find(Boolean);
     recordSafeFailure({
       type: "react.error.boundary", check: "app.render", error,
       component: firstComponent || "unknown", componentStack,
