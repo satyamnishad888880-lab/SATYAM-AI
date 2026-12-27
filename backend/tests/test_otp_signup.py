@@ -47,7 +47,7 @@ def config(monkeypatch):
     class Config:
         otp_pepper = "p" * 40
         resend_api_key = "test-provider-key"
-        resend_from_email = "onboarding@example.test"
+        resend_from_email = "onboarding@example.com"
         session_ttl_days = 30
     monkeypatch.setattr(otp_auth, "_config", lambda: Config())
     return Config()
@@ -62,7 +62,7 @@ def test_new_email_gets_signup_challenge_without_creating_user(monkeypatch, conf
     monkeypatch.setattr(otp_auth.httpx, "post", lambda *args, **kwargs: Response())
     monkeypatch.setattr(otp_auth.secrets, "randbelow", lambda _n: 123456)
 
-    result = otp_auth.send_login_otp("New.User@example.test")
+    result = otp_auth.send_login_otp("New.User@example.com")
 
     assert result["status"] == "otp_sent"
     assert result["challenge_id"]
@@ -81,7 +81,7 @@ def test_disabled_user_is_not_sent_signup_otp_or_reactivated(monkeypatch, config
     called = []
     monkeypatch.setattr(otp_auth.httpx, "post", lambda *args, **kwargs: called.append(True))
 
-    result = otp_auth.send_login_otp("disabled@example.test")
+    result = otp_auth.send_login_otp("disabled@example.com")
 
     assert result["status"] == "otp_sent"
     assert called == []
@@ -93,7 +93,7 @@ def test_signup_verification_creates_user_consumes_otp_and_issues_session(monkey
     challenge = {
         "id": uuid4(),
         "user_id": None,
-        "email_normalized": "new@example.test",
+        "email_normalized": "new@example.com",
         "purpose": "signup",
         "otp_hash": otp_auth.otp_hmac("123456", config.otp_pepper.encode()),
         "expires_at": datetime.now(timezone.utc) + timedelta(minutes=1),
@@ -114,7 +114,7 @@ def test_signup_verification_creates_user_consumes_otp_and_issues_session(monkey
 
     assert result["status"] == "authenticated"
     assert result["user"]["id"] == str(user_id)
-    assert result["user"]["email"] == "new@example.test"
+    assert result["user"]["email"] == "new@example.com"
     sql = [statement for statement, _ in conn.cursor_instance.statements]
     assert any(statement.startswith("insert into satyam_private.users") for statement in sql)
     assert any(statement.startswith("update satyam_private.otp_verifications") for statement in sql)
@@ -126,7 +126,7 @@ def test_signup_race_uses_existing_active_user_without_duplicate_insert(monkeypa
     challenge = {
         "id": uuid4(),
         "user_id": None,
-        "email_normalized": "race@example.test",
+        "email_normalized": "race@example.com",
         "purpose": "signup",
         "otp_hash": otp_auth.otp_hmac("654321", config.otp_pepper.encode()),
         "expires_at": datetime.now(timezone.utc) + timedelta(minutes=1),
@@ -154,7 +154,7 @@ def test_signup_verification_never_reactivates_existing_inactive_user(monkeypatc
     challenge = {
         "id": uuid4(),
         "user_id": None,
-        "email_normalized": "inactive@example.test",
+        "email_normalized": "inactive@example.com",
         "purpose": "signup",
         "otp_hash": otp_auth.otp_hmac("111222", config.otp_pepper.encode()),
         "expires_at": datetime.now(timezone.utc) + timedelta(minutes=1),
@@ -180,7 +180,7 @@ def test_wrong_otp_increments_attempt_counter_and_commits(monkeypatch, config):
     challenge = {
         "id": uuid4(),
         "user_id": None,
-        "email_normalized": "wrong@example.test",
+        "email_normalized": "wrong@example.com",
         "purpose": "signup",
         "otp_hash": otp_auth.otp_hmac("999999", config.otp_pepper.encode()),
         "expires_at": datetime.now(timezone.utc) + timedelta(minutes=1),
