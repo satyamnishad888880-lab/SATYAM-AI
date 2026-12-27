@@ -93,14 +93,10 @@ def main() -> int:
         # Read-only catalog inspection only: no DDL, DML, or schema changes.
         STAGE = "max_attempts_default_read_only"
         default_row = conn.execute(
-            "select pg_get_expr(d.adbin, d.adrelid) "
-            "from pg_attribute a "
-            "join pg_class c on c.oid = a.attrelid "
-            "join pg_namespace n on n.oid = c.relnamespace "
-            "left join pg_attrdef d on d.adrelid = a.attrelid and d.adnum = a.attnum "
-            "where n.nspname = 'satyam_private' "
-            "and c.relname = 'otp_verifications' "
-            "and a.attname = 'max_attempts' and not a.attisdropped"
+            "select column_default from information_schema.columns "
+            "where table_schema = 'satyam_private' "
+            "and table_name = 'otp_verifications' "
+            "and column_name = 'max_attempts'"
         ).fetchone()
         default_expr = default_row[0] if default_row else None
         normalized_default = (default_expr or "").replace(" ", "").lower()
