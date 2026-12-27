@@ -21,8 +21,6 @@ revoke all on all tables in schema satyam_private from public, anon, authenticat
 revoke all on all sequences in schema satyam_private from public, anon, authenticated, service_role;
 revoke all on function satyam_private.reserve_daily_otp_quota(text)
     from public, anon, authenticated, service_role;
-revoke all on function satyam_private.create_login_session(uuid, text, timestamptz, text, text)
-    from public, anon, authenticated, service_role;
 revoke all on function satyam_private.rotate_login_session(text, text, timestamptz, text, text)
     from public, anon, authenticated, service_role;
 revoke all on function satyam_private.revoke_login_session(text)
