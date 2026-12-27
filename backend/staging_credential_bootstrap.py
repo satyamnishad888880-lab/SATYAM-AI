@@ -143,8 +143,12 @@ def main() -> None:
               pg_has_role('satyam_authenticator_login','satyam_authenticator','MEMBER'),
               has_column_privilege('satyam_authenticator',
                 'satyam_private.otp_verifications','purpose','SELECT'),
-              has_table_privilege('satyam_authenticator',
-                'satyam_private.users','INSERT'),
+              (has_column_privilege('satyam_authenticator',
+                'satyam_private.users','email','INSERT')
+               and has_column_privilege('satyam_authenticator',
+                'satyam_private.users','email_verified_at','INSERT')
+               and has_column_privilege('satyam_authenticator',
+                'satyam_private.users','status','INSERT')),
               exists (select 1 from pg_policies
                 where schemaname='satyam_private'
                   and tablename='users'
