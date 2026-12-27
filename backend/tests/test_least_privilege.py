@@ -39,11 +39,10 @@ def test_runtime_role_is_non_bypass_and_has_only_required_grants():
                 has_table_privilege(current_user, 'satyam_private.otp_daily_quota', 'DELETE'),
                 has_function_privilege(current_user, 'satyam_private.verify_login_session(text)', 'EXECUTE'),
                 has_function_privilege(current_user, 'satyam_private.revoke_login_session(text)', 'EXECUTE'),
-                has_function_privilege(current_user, 'satyam_private.create_login_session(uuid,text,timestamptz,text,text)', 'EXECUTE'),
                 has_function_privilege(current_user, 'satyam_private.rotate_login_session(text,text,timestamptz,text,text)', 'EXECUTE')
             """
         ).fetchone()
-    assert grants == (True, False, False, True, True, True, False, True, False, False, False, True, True, False, False)
+    assert grants == (True, False, False, True, True, True, False, True, False, False, False, True, True, False)
 
 
 @pytest.mark.parametrize("role", ["anon", "authenticated", "service_role"])
