@@ -151,6 +151,9 @@ def verify_login_otp(challenge_id: str, code: str) -> dict:
                         where id = %s""",
                     (challenge_uuid,),
                 )
+                # Preserve the failed-attempt counter before returning the
+                # generic error; the surrounding context would otherwise roll it back.
+                conn.commit()
                 raise ValueError("Invalid or expired sign-in code")
 
             cur.execute(
