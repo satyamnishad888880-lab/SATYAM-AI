@@ -1,0 +1,160 @@
+"""One-shot credential bootstrap and permission migration for Railway staging only.
+
+This runner is deliberately scoped to the isolated SATYAM AI OTP staging
+Postgres. It never prints connection strings, passwords, OTPs or tokens.
+"""
+from __future__ import annotations
+
+import hashlib
+import os
+import re
+import sys
+
+import psycopg
+from psycopg import sql
+
+ROLE = "satyam_authenticator_login"
+RUNTIME_ROLE = "satyam_authenticator"
+
+MIGRATIONS = {
+    "20261227_04_staging_otp_signup_permissions.sql": """
+        grant insert (email, email_verified_at, status)
+            on satyam_private.users to satyam_authenticator;
+        drop policy if exists satyam_backend_users_signup_insert
+            on satyam_private.users;
+        create policy satyam_backend_users_signup_insert
+            on satyam_private.users for insert to satyam_authenticator
+            with check (
+                status = 'active'
+                and email_verified_at is not null
+                and email_verified_at <= clock_timestamp()
+            );
+    """,
+    "20261227_05_staging_otp_purpose_read.sql": """
+        grant select (id, user_id, email_normalized, purpose, otp_hash,
+                      expires_at, attempt_count, max_attempts,
+                      consumed_at, locked_at)
+            on satyam_private.otp_verifications to satyam_authenticator;
+    """,
+}
+
+
+def safe_fail(exc: Exception) -> None:
+    # Do not echo driver diagnostics because they may contain connection data.
+    print(f"STAGING_BOOTSTRAP_FAILED type={type(exc).__name__}")
+    raise SystemExit(1)
+
+
+def main() -> None:
+    admin_url = os.environ.get("DATABASE_ADMIN_URL")
+    password = os.environ.get("OTP_LOGIN_PASSWORD")
+    if not admin_url or not password or len(password) < 40:
+        raise RuntimeError("Required staging bootstrap inputs are missing or invalid")
+
+    with psycopg.connect(admin_url, autocommit=False) as conn:
+        # Refuse to run against a database without the expected isolated schema.
+        schema = conn.execute(
+            "select exists (select 1 from information_schema.schemata "
+            "where schema_name='satyam_private')"
+        ).fetchone()[0]
+        tables = conn.execute(
+            "select count(*) from information_schema.tables "
+            "where table_schema='satyam_private' "
+            "and table_name in ('users','otp_verifications','otp_daily_quota','login_sessions')"
+        ).fetchone()[0]
+        if not schema or tables != 4:
+            raise RuntimeError("Expected OTP staging schema is not present")
+
+        conn.execute("""
+            do $$
+            begin
+                if not exists (select 1 from pg_roles where rolname = 'satyam_authenticator') then
+                    create role satyam_authenticator nologin noinherit nobypassrls;
+                end if;
+                if not exists (select 1 from pg_roles where rolname = 'satyam_authenticator_login') then
+                    create role satyam_authenticator_login login noinherit nobypassrls;
+                end if;
+            end
+            $$;
+        """)
+        conn.execute(
+            sql.SQL("alter role {} with login noinherit nobypassrls password {}").format(
+                sql.Identifier(ROLE), sql.Literal(password)
+            )
+        )
+        conn.execute(
+            sql.SQL("grant {} to {}").format(
+                sql.Identifier(RUNTIME_ROLE), sql.Identifier(ROLE)
+            )
+        )
+
+        # Preserve the existing public staging_schema_migrations ledger.
+        # Track these isolated OTP grants in a dedicated private ledger so
+        # the older three-entry ledger is not misinterpreted or rewritten.
+        conn.execute("""
+            create table if not exists satyam_private.staging_otp_migration_ledger (
+                migration_name text primary key,
+                checksum_sha256 text not null,
+                applied_at timestamptz not null default clock_timestamp()
+            )
+        """)
+
+        legacy = conn.execute("""
+            select count(*) from information_schema.tables
+             where table_schema='public' and table_name='staging_schema_migrations'
+        """).fetchone()[0]
+        legacy_rows = 0
+        if legacy:
+            legacy_rows = conn.execute(
+                "select count(*) from public.staging_schema_migrations"
+            ).fetchone()[0]
+
+        conn.execute("grant usage on schema satyam_private to satyam_authenticator")
+        for name, statement in MIGRATIONS.items():
+            checksum = hashlib.sha256(statement.encode("utf-8")).hexdigest()
+            prior = conn.execute(
+                "select checksum_sha256 from satyam_private.staging_otp_migration_ledger "
+                "where migration_name=%s",
+                (name,),
+            ).fetchone()
+            if prior and prior[0] != checksum:
+                raise RuntimeError("Migration checksum mismatch")
+            if not prior:
+                conn.execute(statement)
+                conn.execute(
+                    "insert into satyam_private.staging_otp_migration_ledger "
+                    "(migration_name, checksum_sha256) values (%s,%s)",
+                    (name, checksum),
+                )
+
+        checks = conn.execute("""
+            select
+              pg_has_role('satyam_authenticator_login','satyam_authenticator','MEMBER'),
+              has_column_privilege('satyam_authenticator',
+                'satyam_private.otp_verifications','purpose','SELECT'),
+              has_table_privilege('satyam_authenticator',
+                'satyam_private.users','INSERT'),
+              exists (select 1 from pg_policies
+                where schemaname='satyam_private'
+                  and tablename='users'
+                  and policyname='satyam_backend_users_signup_insert')
+        """).fetchone()
+        if not all(checks):
+            raise RuntimeError("Staging permission verification failed")
+        conn.commit()
+
+    print(
+        "STAGING_BOOTSTRAP_OK "
+        f"role_password_rotated=true permissions_verified=true "
+        f"otp_migrations={len(MIGRATIONS)} "
+        f"legacy_ledger_rows_preserved={legacy_rows}"
+    )
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except SystemExit:
+        raise
+    except Exception as exc:
+        safe_fail(exc)
