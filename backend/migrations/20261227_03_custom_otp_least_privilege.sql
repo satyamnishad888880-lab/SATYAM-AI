@@ -21,10 +21,6 @@ revoke all on all tables in schema satyam_private from public, anon, authenticat
 revoke all on all sequences in schema satyam_private from public, anon, authenticated, service_role;
 revoke all on function satyam_private.reserve_daily_otp_quota(text)
     from public, anon, authenticated, service_role;
-revoke all on function satyam_private.create_login_session(uuid, text, timestamptz, text, text)
-    from public, anon, authenticated, service_role;
-revoke all on function satyam_private.rotate_login_session(text, text, timestamptz, text, text)
-    from public, anon, authenticated, service_role;
 revoke all on function satyam_private.revoke_login_session(text)
     from public, anon, authenticated, service_role;
 revoke all on function satyam_private.verify_login_session(text)
@@ -44,10 +40,70 @@ grant select, insert, update on satyam_private.login_sessions to satyam_authenti
 
 -- No access to login_attempts, no table-wide DELETE, TRUNCATE, REFERENCES or TRIGGER.
 grant execute on function satyam_private.reserve_daily_otp_quota(text) to satyam_authenticator;
-grant execute on function satyam_private.create_login_session(uuid, text, timestamptz, text, text) to satyam_authenticator;
-grant execute on function satyam_private.rotate_login_session(text, text, timestamptz, text, text) to satyam_authenticator;
 grant execute on function satyam_private.revoke_login_session(text) to satyam_authenticator;
 grant execute on function satyam_private.verify_login_session(text) to satyam_authenticator;
+
+-- Verify the owning account is still active on every authenticated request.
+-- This function remains SECURITY INVOKER and needs only the runtime SELECT grant.
+create or replace function satyam_private.verify_login_session(
+    p_token_hash text
+)
+returns table (result text, verified_user_id uuid)
+language plpgsql
+security invoker
+set search_path = pg_catalog, satyam_private
+as $$
+declare
+    v_session satyam_private.login_sessions%rowtype;
+begin
+    if p_token_hash is null or p_token_hash !~ '^[0-9a-f]{64}$' then
+        return query select 'invalid'::text, null::uuid;
+        return;
+    end if;
+
+    select * into v_session
+      from satyam_private.login_sessions
+     where session_token_hash = p_token_hash
+     for update;
+
+    if not found then
+        return query select 'invalid'::text, null::uuid;
+        return;
+    end if;
+
+    if v_session.revoked_at is not null then
+        update satyam_private.login_sessions
+           set revoked_at = coalesce(revoked_at, clock_timestamp())
+         where family_id = v_session.family_id;
+        return query select 'reuse_detected'::text, null::uuid;
+        return;
+    end if;
+
+    if v_session.expires_at <= clock_timestamp() then
+        update satyam_private.login_sessions
+           set revoked_at = clock_timestamp()
+         where id = v_session.id;
+        return query select 'expired'::text, null::uuid;
+        return;
+    end if;
+
+    perform 1 from satyam_private.users
+     where id = v_session.user_id and status = 'active';
+    if not found then
+        update satyam_private.login_sessions
+           set revoked_at = clock_timestamp()
+         where id = v_session.id;
+        return query select 'invalid_user'::text, null::uuid;
+        return;
+    end if;
+
+    update satyam_private.login_sessions
+       set last_seen_at = clock_timestamp()
+     where id = v_session.id;
+
+    return query select 'valid'::text, v_session.user_id;
+end;
+$$;
 
 -- RLS is defense-in-depth. The backend role has narrowly-scoped policies;
 -- browser roles and service_role have neither grants nor policies here.
