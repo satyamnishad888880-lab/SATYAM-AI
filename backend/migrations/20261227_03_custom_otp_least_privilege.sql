@@ -16,7 +16,7 @@ $$;
 grant satyam_authenticator to satyam_authenticator_login;
 grant usage on schema satyam_private to satyam_authenticator;
 
--- Remove the broad service_role grants from the earlier foundation migration.
+-- Remove all earlier broad API-role grants from the private auth objects.
 revoke all on all tables in schema satyam_private from public, anon, authenticated, service_role;
 revoke all on all sequences in schema satyam_private from public, anon, authenticated, service_role;
 revoke all on function satyam_private.reserve_daily_otp_quota(text)
@@ -28,15 +28,13 @@ revoke all on function satyam_private.revoke_login_session(text)
 revoke all on function satyam_private.verify_login_session(text)
     from public, anon, authenticated, service_role;
 
--- The application compares OTP HMACs in Python with hmac.compare_digest
--- while holding this transaction's SELECT ... FOR UPDATE row lock.
+-- Remove the obsolete SQL OTP verifier (it used non-constant-time text equality).
 drop function if exists satyam_private.verify_otp_and_create_session(
     uuid, text, text, timestamptz, text, text
 );
 
--- Only the operations used by the backend are granted; DELETE is never granted.
--- Column-level privileges prevent the backend from reading password hashes,
--- phone numbers, device metadata, or unrelated fields.
+-- Only the backend operations and columns actually used are granted.
+-- User password hashes and phone numbers are deliberately not readable.
 grant select (id, email_normalized, status)
     on satyam_private.users to satyam_authenticator;
 
@@ -62,13 +60,7 @@ grant insert (user_id, session_token_hash, expires_at, user_agent, ip_hash)
 grant update (revoked_at, last_seen_at)
     on satyam_private.login_sessions to satyam_authenticator;
 
--- No access to login_attempts, no table-wide DELETE, TRUNCATE, REFERENCES or TRIGGER.
-grant execute on function satyam_private.reserve_daily_otp_quota(text) to satyam_authenticator;
-grant execute on function satyam_private.revoke_login_session(text) to satyam_authenticator;
-grant execute on function satyam_private.verify_login_session(text) to satyam_authenticator;
-
--- Verify the owning account is still active on every authenticated request.
--- This function remains SECURITY INVOKER and needs only the runtime SELECT grant.
+-- SECURITY INVOKER: runs with the narrowly-scoped runtime role's grants/RLS.
 create or replace function satyam_private.verify_login_session(
     p_token_hash text
 )
@@ -80,7 +72,7 @@ as $$
 declare
     v_session record;
 begin
-    if p_token_hash is null or p_token_hash !~ '^[0-9a-f]{64}
+    if p_token_hash is null or p_token_hash !~ '^[0-9a-f]{64}$' then
         return query select 'invalid'::text, null::uuid;
         return;
     end if;
@@ -112,8 +104,11 @@ begin
         return;
     end if;
 
-    perform 1 from satyam_private.users
-     where id = v_session.user_id and status = 'active';
+    perform 1
+      from satyam_private.users
+     where id = v_session.user_id
+       and status = 'active';
+
     if not found then
         update satyam_private.login_sessions
            set revoked_at = clock_timestamp()
@@ -130,103 +125,13 @@ begin
 end;
 $$;
 
--- RLS is defense-in-depth. The backend role has narrowly-scoped policies;
--- browser roles and service_role have neither grants nor policies here.
-drop policy if exists satyam_backend_users_select on satyam_private.users;
-create policy satyam_backend_users_select on satyam_private.users
-    for select to satyam_authenticator using (true);
+-- The backend can only call the quota, revoke, and verify operations.
+-- Session rotation is not exposed to the app until a dedicated route is added.
+grant execute on function satyam_private.reserve_daily_otp_quota(text) to satyam_authenticator;
+grant execute on function satyam_private.revoke_login_session(text) to satyam_authenticator;
+grant execute on function satyam_private.verify_login_session(text) to satyam_authenticator;
 
-drop policy if exists satyam_backend_otp_select on satyam_private.otp_verifications;
-drop policy if exists satyam_backend_otp_insert on satyam_private.otp_verifications;
-drop policy if exists satyam_backend_otp_update on satyam_private.otp_verifications;
-create policy satyam_backend_otp_select on satyam_private.otp_verifications
-    for select to satyam_authenticator using (true);
-create policy satyam_backend_otp_insert on satyam_private.otp_verifications
-    for insert to satyam_authenticator with check (true);
-create policy satyam_backend_otp_update on satyam_private.otp_verifications
-    for update to satyam_authenticator using (true) with check (true);
-
-drop policy if exists satyam_backend_quota_select on satyam_private.otp_daily_quota;
-drop policy if exists satyam_backend_quota_insert on satyam_private.otp_daily_quota;
-drop policy if exists satyam_backend_quota_update on satyam_private.otp_daily_quota;
-create policy satyam_backend_quota_select on satyam_private.otp_daily_quota
-    for select to satyam_authenticator using (true);
-create policy satyam_backend_quota_insert on satyam_private.otp_daily_quota
-    for insert to satyam_authenticator with check (true);
-create policy satyam_backend_quota_update on satyam_private.otp_daily_quota
-    for update to satyam_authenticator using (true) with check (true);
-
-drop policy if exists satyam_backend_sessions_select on satyam_private.login_sessions;
-drop policy if exists satyam_backend_sessions_insert on satyam_private.login_sessions;
-drop policy if exists satyam_backend_sessions_update on satyam_private.login_sessions;
-create policy satyam_backend_sessions_select on satyam_private.login_sessions
-    for select to satyam_authenticator using (true);
-create policy satyam_backend_sessions_insert on satyam_private.login_sessions
-    for insert to satyam_authenticator with check (true);
-create policy satyam_backend_sessions_update on satyam_private.login_sessions
-    for update to satyam_authenticator using (true) with check (true);
-
-alter default privileges in schema satyam_private
-    revoke all on tables from public, anon, authenticated, service_role;
-alter default privileges in schema satyam_private
-    revoke all on sequences from public, anon, authenticated, service_role;
-
-commit;
-
--- Provisioning note: set a strong password for satyam_authenticator_login out of band.
--- DATABASE_URL must authenticate as that login role. The backend executes SET ROLE
--- satyam_authenticator on every connection; do not use postgres or service_role.
- then
-        return query select 'invalid'::text, null::uuid;
-        return;
-    end if;
-
-    select * into v_session
-      from satyam_private.login_sessions
-     where session_token_hash = p_token_hash
-     for update;
-
-    if not found then
-        return query select 'invalid'::text, null::uuid;
-        return;
-    end if;
-
-    if v_session.revoked_at is not null then
-        update satyam_private.login_sessions
-           set revoked_at = coalesce(revoked_at, clock_timestamp())
-         where family_id = v_session.family_id;
-        return query select 'reuse_detected'::text, null::uuid;
-        return;
-    end if;
-
-    if v_session.expires_at <= clock_timestamp() then
-        update satyam_private.login_sessions
-           set revoked_at = clock_timestamp()
-         where id = v_session.id;
-        return query select 'expired'::text, null::uuid;
-        return;
-    end if;
-
-    perform 1 from satyam_private.users
-     where id = v_session.user_id and status = 'active';
-    if not found then
-        update satyam_private.login_sessions
-           set revoked_at = clock_timestamp()
-         where id = v_session.id;
-        return query select 'invalid_user'::text, null::uuid;
-        return;
-    end if;
-
-    update satyam_private.login_sessions
-       set last_seen_at = clock_timestamp()
-     where id = v_session.id;
-
-    return query select 'valid'::text, v_session.user_id;
-end;
-$$;
-
--- RLS is defense-in-depth. The backend role has narrowly-scoped policies;
--- browser roles and service_role have neither grants nor policies here.
+-- RLS is defense-in-depth. No browser or service_role grants/policies exist.
 drop policy if exists satyam_backend_users_select on satyam_private.users;
 create policy satyam_backend_users_select on satyam_private.users
     for select to satyam_authenticator using (true);
