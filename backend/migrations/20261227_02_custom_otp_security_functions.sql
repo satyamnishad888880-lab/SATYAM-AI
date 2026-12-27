@@ -156,9 +156,9 @@ $$;
 revoke all on function satyam_private.rotate_login_session(text, text, timestamptz, text, text)
     from public;
 revoke all on function satyam_private.revoke_login_session(text)
-    from public, anon, authenticated;
+    from public;
 revoke all on function satyam_private.verify_login_session(text)
-    from public, anon, authenticated;
+    from public;
 
 
 commit;
