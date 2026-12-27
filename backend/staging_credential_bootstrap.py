@@ -5,6 +5,7 @@ Postgres. It never prints connection strings, passwords, OTPs or tokens.
 """
 from __future__ import annotations
 
+import base64
 import hashlib
 import os
 import psycopg
@@ -44,8 +45,11 @@ def safe_fail(exc: Exception) -> None:
 
 def main() -> None:
     admin_url = os.environ.get("DATABASE_ADMIN_URL")
-    password = os.environ.get("OTP_LOGIN_PASSWORD")
-    if not admin_url or not password or len(password) < 40:
+    password_b64 = os.environ.get("OTP_LOGIN_PASSWORD_B64")
+    if not admin_url or not password_b64:
+        raise RuntimeError("Required staging bootstrap inputs are missing")
+    password = base64.urlsafe_b64decode(password_b64 + "=" * (-len(password_b64) % 4)).decode("utf-8")
+    if len(password) < 40:
         raise RuntimeError("Required staging bootstrap inputs are missing or invalid")
 
     with psycopg.connect(admin_url, autocommit=False) as conn:
