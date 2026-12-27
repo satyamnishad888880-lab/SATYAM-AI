@@ -279,3 +279,58 @@ def test_signup_challenge_stores_hmac_digest_not_raw_otp(monkeypatch, config):
     assert params[4] == otp_auth.otp_hmac("123456", config.otp_pepper.encode())
     assert params[4] != "123456"
     assert "123456" in sent_payload["text"]
+
+
+def test_existing_active_email_uses_login_challenge(monkeypatch, config):
+    user_id = uuid4()
+    conn = FakeConnection([{"allowed": True}, {"id": user_id, "status": "active"}])
+    monkeypatch.setattr(otp_auth, "_connect", lambda: conn)
+
+    class Response:
+        is_error = False
+    monkeypatch.setattr(otp_auth.httpx, "post", lambda *args, **kwargs: Response())
+
+    result = otp_auth.send_login_otp("returning@example.com")
+
+    assert result["status"] == "otp_sent"
+    params = next(
+        params for sql, params in conn.cursor_instance.statements
+        if sql.startswith("insert into satyam_private.otp_verifications")
+    )
+    assert params[1] == user_id
+    assert params[3] == "login"
+
+
+def test_signup_verification_serializes_email_and_migration_has_unique_guard(monkeypatch, config):
+    from pathlib import Path
+
+    user_id = uuid4()
+    challenge = {
+        "id": uuid4(),
+        "user_id": None,
+        "email_normalized": "serialized@example.com",
+        "purpose": "signup",
+        "otp_hash": otp_auth.otp_hmac("123456", config.otp_pepper.encode()),
+        "expires_at": datetime.now(timezone.utc) + timedelta(minutes=1),
+        "attempt_count": 0,
+        "max_attempts": 5,
+        "consumed_at": None,
+        "locked_at": None,
+    }
+    conn = FakeConnection([challenge, None, {"id": user_id}, {"id": uuid4()}])
+    monkeypatch.setattr(otp_auth, "_connect", lambda: conn)
+
+    class Issued:
+        raw_token = "private-session-token"
+        token_hash = "e" * 64
+    monkeypatch.setattr(otp_auth, "issue_session_token", lambda: Issued())
+
+    result = otp_auth.verify_login_otp(str(challenge["id"]), "123456")
+
+    assert result["user"]["id"] == str(user_id)
+    sql = [statement for statement, _ in conn.cursor_instance.statements]
+    assert any("pg_advisory_xact_lock(hashtextextended" in statement for statement in sql)
+
+    migration = Path(__file__).parents[1] / "migrations" / "20261227_custom_otp_engine.sql"
+    migration_sql = migration.read_text(encoding="utf-8")
+    assert "create unique index users_email_normalized_uidx" in migration_sql
