@@ -21,14 +21,16 @@ GENERIC_SEND_RESPONSE = {
 
 def _config():
     cfg = SimpleNamespace(
-        database_url=os.environ.get("DATABASE_URL"),
+        database_admin_url=os.environ.get("DATABASE_ADMIN_URL"),
+        otp_login_password=os.environ.get("OTP_LOGIN_PASSWORD"),
         otp_pepper=os.environ.get("OTP_PEPPER"),
         resend_api_key=os.environ.get("RESEND_API_KEY"),
         resend_from_email=os.environ.get("RESEND_FROM_EMAIL"),
         session_ttl_days=int(os.environ.get("SESSION_TTL_DAYS", "30")),
     )
     required = {
-        "DATABASE_URL": cfg.database_url,
+        "DATABASE_ADMIN_URL": cfg.database_admin_url,
+        "OTP_LOGIN_PASSWORD": cfg.otp_login_password,
         "OTP_PEPPER": cfg.otp_pepper,
         "RESEND_API_KEY": cfg.resend_api_key,
         "RESEND_FROM_EMAIL": cfg.resend_from_email,
@@ -41,9 +43,15 @@ def _config():
 
 def _connect():
     cfg = _config()
-    conn = psycopg.connect(cfg.database_url, row_factory=dict_row)
-    # DATABASE_URL authenticates as satyam_authenticator_login, a restricted
-    # login granted membership in the NOLOGIN satyam_authenticator role.
+    # Build the least-privilege DSN from the staging-only admin URL's host,
+    # database and TLS settings, replacing credentials with the dedicated
+    # login role and its independently provisioned random password.
+    dsn = psycopg.conninfo.make_conninfo(
+        cfg.database_admin_url,
+        user="satyam_authenticator_login",
+        password=cfg.otp_login_password,
+    )
+    conn = psycopg.connect(dsn, row_factory=dict_row)
     conn.execute("SET ROLE satyam_authenticator")
     return conn
 
