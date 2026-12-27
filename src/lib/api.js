@@ -12,7 +12,7 @@ export async function getAccessToken() {
 async function authorizedStreamRequest({ url, body, signal, apiKey }) {
   const adapter = globalThis.__SATYAM_AUTH__;
   if (!adapter || typeof adapter.getAccessToken !== "function") {
-    throw Object.assign(new Error("Supabase sign-in is not configured."), { code: "AUTH_REQUIRED" });
+    throw Object.assign(new Error("Custom OTP sign-in is not configured."), { code: "AUTH_REQUIRED" });
   }
 
   let token = await adapter.getAccessToken();

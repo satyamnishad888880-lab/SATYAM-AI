@@ -5,6 +5,7 @@ const config: CapacitorConfig = {
   appName: "SATYAM AI",
   webDir: "dist",
   bundledWebRuntime: false,
+  // Capacitor's HTTPS asset origin is not an auth callback or app deep link.
   server: {
     androidScheme: "https"
   }
