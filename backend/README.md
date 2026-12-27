@@ -59,8 +59,9 @@ all integration tests pass, and the frontend auth transition is implemented.
 
 Server-only settings:
 - `DATABASE_URL`: private PostgreSQL connection string. Do not use a browser
-  variable and never expose it to Vite. Use a dedicated backend database role
-  with only the required schema/table/function privileges where available.
+  variable and never expose it to Vite. Use the dedicated `satyam_authenticator_login` PostgreSQL login role;
+  the backend immediately executes `SET ROLE satyam_authenticator` per connection.
+  Never connect this service as `postgres` or `service_role`.
 - `OTP_PEPPER`: high-entropy server secret of at least 32 bytes.
 - `RESEND_API_KEY` and `RESEND_FROM_EMAIL`: server-side email delivery.
 - `SESSION_TTL_DAYS`: custom opaque session lifetime (default 30).
@@ -69,9 +70,10 @@ Routes:
 - `POST /api/v1/auth/send-otp`: reserves the per-email quota, stores a keyed
   OTP digest, and sends the code through Resend. Responses use a generic
   message and always return a challenge ID to reduce account enumeration.
-- `POST /api/v1/auth/verify-otp`: invokes
-  `verify_otp_and_create_session()` once. The database consumes the OTP and
-  creates the session atomically; only the raw 256-bit token is returned.
+- `POST /api/v1/auth/verify-otp`: locks the challenge row, checks its HMAC
+  using Python `hmac.compare_digest`, records failed attempts or consumes the
+  challenge, and inserts the session within one database transaction. Only
+  the raw 256-bit token is returned; the digest is never compared in SQL.
 - `POST /api/v1/auth/logout`: revokes custom sessions server-side. During
   dual support, Supabase JWT logout still requires the frontend Supabase
   sign-out because this endpoint does not claim to revoke that JWT.
@@ -88,7 +90,8 @@ Never set `TEST_DATABASE_URL` to the live Supabase project.
    GitHub Actions service container or disposable local container).
 2. Create a fresh test database and apply, in order,
    `20261227_custom_otp_engine.sql` and
-   `20261227_02_custom_otp_security_functions.sql`.
+   `20261227_02_custom_otp_security_functions.sql`, and
+   `20261227_03_custom_otp_least_privilege.sql`.
 3. Install backend test dependencies, including the psycopg driver.
 4. Set `TEST_DATABASE_URL` only for that disposable database and run
    `pytest backend/tests/test_otp_transactions.py backend/tests/test_session_auth.py -q`.
@@ -97,17 +100,20 @@ Never set `TEST_DATABASE_URL` to the live Supabase project.
    rotation, reuse-family revocation, expiry, and logout revocation.
 6. Destroy the disposable database/container and unset the test URL.
 
-These are test drafts, not test results. PostgreSQL concurrency behavior has
-not yet been executed. SQL text equality for OTP digests is not guaranteed
-constant-time by PostgreSQL; retain this as a security-review blocker before
-production use. Frontend AuthGate must also be migrated only after backend
-integration and regression tests are reviewed.
+The CI workflow applies all three migrations only to its disposable PostgreSQL
+16 service. OTP comparison is performed in Python with `hmac.compare_digest`
+while the challenge row remains locked in the same transaction as attempt
+accounting/consumption and session insertion. The third migration removes the
+broad `service_role` table grants and creates a NOLOGIN, NOBYPASSRLS runtime
+role plus a separate NOINHERIT login role. A database administrator must set
+the login password out of band and configure `DATABASE_URL` for that login;
+the application then switches to `satyam_authenticator` on each connection.
+The runtime role receives only SELECT on users; SELECT/INSERT/UPDATE on OTP,
+quota, and session tables; and the specific required function EXECUTE grants.
+It receives no DELETE, TRUNCATE, login_attempts access, or BYPASSRLS. Browser
+roles and service_role have no grants on the private auth tables.
 
-The current SQL grants in the draft are written for Supabase's
-`service_role` API role. A direct `DATABASE_URL` connection uses a PostgreSQL
-login role instead; before enabling this backend path, review and add narrowly
-scoped schema/table/function grants for that login role (or use a controlled
-server-side DB credential with equivalent privileges). Do not assume the
-Supabase service-role JWT automatically authenticates a direct PostgreSQL
-connection. This permission bridge is intentionally not applied to any live
-database in this draft.
+This remains a draft: CI proof against disposable PostgreSQL does not apply
+migrations to the live project, provision a production database password, or
+complete the frontend AuthGate transition. Live migration and deployment still
+require separate explicit approval.
