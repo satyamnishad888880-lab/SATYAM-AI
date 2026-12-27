@@ -1,94 +1,98 @@
-import { isSupabaseConfigured, supabase } from "./supabase.js";
-import { App } from "@capacitor/app";
-import { Capacitor } from "@capacitor/core";
-
-let subscription = null;
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
+const STORAGE_KEY = "satyam-ai-custom-session";
 const listeners = new Set();
-let nativeDeepLinkListener = null;
-let initialUrlHandled = false;
+let session = loadSession();
 
-function emitAuthState(event, session) {
-  const state = { event, session, user: session?.user ?? null };
+function loadSession() {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || "null");
+    if (!saved?.access_token || !saved?.user?.id || !saved?.expires_at) return null;
+    if (Date.parse(saved.expires_at) <= Date.now()) {
+      window.localStorage.removeItem(STORAGE_KEY);
+      return null;
+    }
+    return saved;
+  } catch { return null; }
+}
+
+function emitAuthState(event) {
+  const current = session;
+  const state = { event, session: current, user: current?.user ?? null };
   for (const listener of listeners) listener(state);
 }
 
-async function handleNativeAuthUrl(rawUrl) {
-  if (!supabase || typeof rawUrl !== "string") return false;
-  let url;
-  try { url = new URL(rawUrl); } catch { return false; }
-  if (url.protocol !== "satyamai:" || url.hostname !== "login-callback") return false;
-  // Supabase PKCE magic links return a one-time ?code=...; exchange it for the
-  // same persisted session used by the browser flow. Never log the callback URL.
-  const { error } = await supabase.auth.exchangeCodeForSession(rawUrl);
-  if (error) throw error;
-  return true;
-}
-
-if (Capacitor.isNativePlatform() && supabase) {
-  nativeDeepLinkListener = App.addListener("appUrlOpen", ({ url }) => {
-    void handleNativeAuthUrl(url).catch(() => {
-      // Do not expose authorization codes or callback URLs in logs/UI.
+async function authRequest(path, body, token) {
+  if (!API_BASE) throw new Error("Backend URL is not configured. Set VITE_API_BASE_URL.");
+  let response;
+  try {
+    response = await fetch(API_BASE + path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(token ? { Authorization: "Bearer " + token } : {}) },
+      body: JSON.stringify(body)
     });
-  });
-  void App.getLaunchUrl().then(({ url } = {}) => {
-    if (url && !initialUrlHandled) {
-      initialUrlHandled = true;
-      return handleNativeAuthUrl(url);
+  } catch {
+    throw new Error("Could not reach the sign-in service. Check your connection and try again.");
+  }
+  let payload = {};
+  try { payload = await response.json(); } catch { /* non-JSON error response */ }
+  if (!response.ok) {
+    const detail = typeof payload.detail === "string" ? payload.detail : "";
+    throw new Error(detail || (response.status === 401 ? "Invalid or expired sign-in code." : "Email sign-in is temporarily unavailable."));
+  }
+  return payload;
+}
+
+async function sendOtp(email) {
+  const result = await authRequest("/api/v1/auth/send-otp", { email });
+  if (!result.challenge_id) throw new Error("The sign-in service did not return a challenge. Please try again.");
+  return result;
+}
+
+async function verifyOtp(challengeId, code) {
+  const result = await authRequest("/api/v1/auth/verify-otp", { challenge_id: challengeId, code });
+  if (!result.access_token || !result.user?.id || !result.expires_at) {
+    throw new Error("The sign-in service returned an incomplete session.");
+  }
+  session = result;
+  try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(session)); }
+  catch { session = null; throw new Error("Secure session storage is unavailable on this device."); }
+  emitAuthState("SIGNED_IN");
+  return session;
+}
+
+async function logout() {
+  const token = session?.access_token;
+  if (token) {
+    try { await authRequest("/api/v1/auth/logout", {}, token); }
+    finally {
+      session = null;
+      try { window.localStorage.removeItem(STORAGE_KEY); } catch { /* storage may be unavailable */ }
+      emitAuthState("SIGNED_OUT");
     }
-  }).catch(() => {});
+  } else {
+    session = null;
+    emitAuthState("SIGNED_OUT");
+  }
 }
 
-async function getAccessToken() {
-  if (!supabase) return null;
-  const { data, error } = await supabase.auth.getSession();
-  if (error) throw error;
-  return data.session?.access_token ?? null;
-}
-
-async function refreshAccessToken() {
-  if (!supabase) return null;
-  const { data, error } = await supabase.auth.refreshSession();
-  if (error) throw error;
-  return data.session?.access_token ?? null;
-}
+function getAccessToken() { return Promise.resolve(session?.access_token ?? null); }
+function refreshAccessToken() { return Promise.resolve(null); }
 
 function onAuthStateChange(callback) {
   if (typeof callback !== "function") throw new TypeError("Auth listener must be a function.");
   listeners.add(callback);
-  if (!supabase) {
-    callback({ event: "INITIAL_SESSION", session: null, user: null });
-    return () => listeners.delete(callback);
-  }
-
-  if (!subscription) {
-    const { data } = supabase.auth.onAuthStateChange((event, session) => {
-      emitAuthState(event, session);
-    });
-    subscription = data.subscription;
-  }
-
-  void supabase.auth.getSession().then(({ data, error }) => {
-    if (!error && listeners.has(callback)) {
-      callback({ event: "INITIAL_SESSION", session: data.session, user: data.session?.user ?? null });
-    }
-  }).catch(() => {});
-
-  return () => {
-    listeners.delete(callback);
-    if (listeners.size === 0 && subscription) {
-      subscription.unsubscribe();
-      subscription = null;
-    }
-  };
+  callback({ event: "INITIAL_SESSION", session, user: session?.user ?? null });
+  return () => listeners.delete(callback);
 }
 
 export const satyamAuth = Object.freeze({
-  isConfigured: isSupabaseConfigured,
+  isConfigured: Boolean(API_BASE),
+  sendOtp,
+  verifyOtp,
+  logout,
   getAccessToken,
   refreshAccessToken,
   onAuthStateChange
 });
 
-if (typeof globalThis !== "undefined") {
-  globalThis.__SATYAM_AUTH__ = satyamAuth;
-}
+if (typeof globalThis !== "undefined") globalThis.__SATYAM_AUTH__ = satyamAuth;
