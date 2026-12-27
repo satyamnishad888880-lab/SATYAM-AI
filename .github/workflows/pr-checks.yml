@@ -45,6 +45,7 @@ jobs:
         run: |
           psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/migrations/20261227_custom_otp_engine.sql
           psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/migrations/20261227_02_custom_otp_security_functions.sql
+          psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/migrations/20261227_03_custom_otp_least_privilege.sql
       - name: Run pytest (including PostgreSQL-backed tests)
         working-directory: backend
         run: python -m pytest -q
