@@ -25,13 +25,13 @@ CONFIRM_VALUE = "RUN_OTP_MIGRATIONS_ON_SATYAM_AI_STAGING"
 
 
 def migration_body(sql: str) -> str:
-    """Remove only the migration's outer transaction markers."""
-    body = re.sub(r"^\s*begin\s*;\s*", "", sql, count=1, flags=re.IGNORECASE)
-    body = re.sub(r"\s*commit\s*;\s*$", "", body, count=1, flags=re.IGNORECASE)
-    if body == sql:
-        raise RuntimeError("Migration transaction wrapper is missing")
-    return body
-
+    """Remove outer transaction markers while preserving leading/trailing SQL comments."""
+    begin = re.search(r"(?im)^[ \t]*begin[ \t]*;[ \t]*(?:\r?\n)?", sql)
+    commits = list(re.finditer(r"(?im)^[ \t]*commit[ \t]*;[ \t]*(?:\r?\n)?", sql))
+    if begin is None or not commits or commits[-1].start() <= begin.end():
+        raise RuntimeError("Migration transaction wrapper is missing or malformed")
+    end = commits[-1]
+    return sql[:begin.start()] + sql[begin.end():end.start()] + sql[end.end():]
 
 def load_migrations() -> list[tuple[str, str, str]]:
     root = Path(__file__).resolve().parent / "migrations"
