@@ -1,7 +1,7 @@
 import base64,binascii
 from typing import Literal
 from uuid import UUID
-from pydantic import BaseModel,Field,field_validator,model_validator
+from pydantic import BaseModel,Field,field_validator,model_validator,EmailStr
 MAX_IMAGE_BYTES=5*1024*1024
 IMAGE_SIGNATURES={"image/jpeg":lambda d:d.startswith(bytes([255,216,255])),"image/png":lambda d:d.startswith(bytes([137])+b"PNG\r\n\x1a\n"),"image/webp":lambda d:len(d)>=12 and d[:4]==b"RIFF" and d[8:12]==b"WEBP"}
 class ImageAttachment(BaseModel):
@@ -28,3 +28,16 @@ class ChatRequest(BaseModel):
  def require_text_or_image(self):
   if not self.message and not self.attachments:raise ValueError("Add a message or attach a photo")
   return self
+
+class SendOtpRequest(BaseModel):
+ email: EmailStr
+
+class VerifyOtpRequest(BaseModel):
+ challenge_id: str = Field(min_length=32, max_length=36)
+ code: str = Field(min_length=6, max_length=6)
+ @field_validator("code")
+ @classmethod
+ def digits_only(cls, value):
+  if not value.isascii() or not value.isdigit():
+   raise ValueError("Code must contain six digits")
+  return value
