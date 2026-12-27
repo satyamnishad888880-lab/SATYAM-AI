@@ -93,12 +93,14 @@ def disposable_session_db():
 def _create_db_session(db, user_id, token_hash):
     psycopg, database_url, _ = db
     with psycopg.connect(database_url) as conn:
-        return conn.execute(
-            """select * from satyam_private.create_login_session(
-                %s, %s, now() + interval '1 hour', 'pytest', null
-            )""",
+        row = conn.execute(
+            """insert into satyam_private.login_sessions
+               (user_id, session_token_hash, expires_at, user_agent)
+               values (%s, %s, now() + interval '1 hour', 'pytest')
+               returning id""",
             (user_id, token_hash),
         ).fetchone()
+    return ("created", row[0])
 
 
 def test_rotation_revokes_old_token_and_reuse_revokes_family(disposable_session_db):
