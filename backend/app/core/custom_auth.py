@@ -158,8 +158,7 @@ def verify_login_otp(challenge_id: str, code: str) -> dict:
 
             cur.execute(
                 """select id from satyam_private.users
-                    where id = %s and status = 'active'
-                    for key share""",
+                    where id = %s and status = 'active'""",
                 (challenge["user_id"],),
             )
             if not cur.fetchone():
