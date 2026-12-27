@@ -12,51 +12,8 @@ create index login_sessions_family_active_idx
     on satyam_private.login_sessions (family_id, expires_at desc)
     where revoked_at is null;
 
--- OTP comparison and one-time consumption are handled by the backend in a
--- single transaction, using hmac.compare_digest while this row is locked.
--- Create the first session after successful OTP verification.
-create or replace function satyam_private.create_login_session(
-    p_user_id uuid,
-    p_token_hash text,
-    p_expires_at timestamptz,
-    p_user_agent text default null,
-    p_ip_hash text default null
-)
-returns table (result text, new_session_id uuid)
-language plpgsql
-security invoker
-set search_path = pg_catalog, satyam_private
-as $$
-declare
-    v_user_id uuid;
-    v_session_id uuid;
-begin
-    if p_token_hash is null or p_token_hash !~ '^[0-9a-f]{64}$'
-       or p_expires_at <= clock_timestamp() then
-        return query select 'invalid'::text, null::uuid;
-        return;
-    end if;
-
-    select id into v_user_id
-      from satyam_private.users
-     where id = p_user_id and status = 'active'
-     for key share;
-
-    if not found then
-        return query select 'invalid_user'::text, null::uuid;
-        return;
-    end if;
-
-    insert into satyam_private.login_sessions (
-        user_id, session_token_hash, expires_at, user_agent, ip_hash
-    ) values (
-        v_user_id, p_token_hash, p_expires_at, p_user_agent, p_ip_hash
-    ) returning id into v_session_id;
-
-    return query select 'created'::text, v_session_id;
-end;
-$$;
-
+-- OTP verification, consumption, and initial session insertion run in the
+-- backend transaction using hmac.compare_digest; no SQL OTP comparator exists.
 -- Initial session issuance and rotation are transactional. The backend
 -- supplies only SHA-256(token); raw tokens are never passed to SQL.
 create or replace function satyam_private.rotate_login_session(
@@ -196,10 +153,6 @@ begin
 end;
 $$;
 
-revoke all on function satyam_private.verify_otp_and_create_session(uuid, text, text, timestamptz, text, text)
-    from public, anon, authenticated;
-revoke all on function satyam_private.create_login_session(uuid, text, timestamptz, text, text)
-    from public, anon, authenticated;
 revoke all on function satyam_private.rotate_login_session(text, text, timestamptz, text, text)
     from public, anon, authenticated;
 revoke all on function satyam_private.revoke_login_session(text)
@@ -207,29 +160,13 @@ revoke all on function satyam_private.revoke_login_session(text)
 revoke all on function satyam_private.verify_login_session(text)
     from public, anon, authenticated;
 
-grant execute on function satyam_private.verify_otp_and_create_session(uuid, text, text, timestamptz, text, text) to service_role;
-grant execute on function satyam_private.create_login_session(uuid, text, timestamptz, text, text) to service_role;
-grant execute on function satyam_private.rotate_login_session(text, text, timestamptz, text, text) to service_role;
-grant execute on function satyam_private.revoke_login_session(text) to service_role;
-grant execute on function satyam_private.verify_login_session(text) to service_role;
-
--- Contract: OTP login MUST call verify_otp_and_create_session(). It consumes
--- the challenge and inserts the first session in the same transaction. The
--- standalone create_login_session() is service-role-only for trusted internal
--- flows; it is not a substitute for OTP verification during login.
-comment on function satyam_private.verify_otp_and_create_session(uuid, text, text, timestamptz, text, text)
-    is 'Atomic OTP verification, one-time consumption, and initial session issuance';
-comment on function satyam_private.create_login_session(uuid, text, timestamptz, text, text)
-    is 'Trusted service-role helper; OTP login must use verify_otp_and_create_session';
 
 commit;
 
 -- IMPORTANT SECURITY NOTES:
--- * PostgreSQL text equality is not specified to be constant-time. HMAC with
---   a high-entropy server pepper prevents offline six-digit OTP enumeration;
---   for strict constant-time comparison, use a backend transaction that
---   SELECTs FOR UPDATE, compares with hmac.compare_digest, then updates before
---   committing. Do not split that sequence across separate HTTP/RPC calls.
+-- * OTP verification and initial session issuance are implemented by the
+--   backend in one transaction. The backend holds SELECT ... FOR UPDATE while
+--   comparing HMAC digests with hmac.compare_digest and recording the outcome.
 -- * Session family reuse detection works when an old rotated/revoked token is
 --   presented again. A family is revoked in the same transaction.
 -- * Hashes are lowercase SHA-256 hex (64 chars); the backend must reject
