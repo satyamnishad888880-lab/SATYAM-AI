@@ -72,18 +72,19 @@ def main() -> None:
             raise RuntimeError("Expected OTP staging schema is not present")
 
         CURRENT_STAGE = "role_password_rotation"
-        conn.execute("""
-            do $
-            begin
-                if not exists (select 1 from pg_roles where rolname = 'satyam_authenticator') then
-                    create role satyam_authenticator nologin noinherit nobypassrls;
-                end if;
-                if not exists (select 1 from pg_roles where rolname = 'satyam_authenticator_login') then
-                    create role satyam_authenticator_login login noinherit nobypassrls;
-                end if;
-            end
-            $$;
-        """)
+        runtime_role_exists = conn.execute(
+            "select exists (select 1 from pg_roles where rolname=%s)",
+            (RUNTIME_ROLE,),
+        ).fetchone()[0]
+        if not runtime_role_exists:
+            conn.execute("create role satyam_authenticator nologin noinherit nobypassrls")
+
+        login_role_exists = conn.execute(
+            "select exists (select 1 from pg_roles where rolname=%s)",
+            (ROLE,),
+        ).fetchone()[0]
+        if not login_role_exists:
+            conn.execute("create role satyam_authenticator_login login noinherit nobypassrls")
         conn.execute(
             sql.SQL("alter role {} with login noinherit nobypassrls password {}").format(
                 sql.Identifier(ROLE), sql.Literal(password)
