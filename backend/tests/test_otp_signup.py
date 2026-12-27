@@ -201,3 +201,81 @@ def test_wrong_otp_increments_attempt_counter_and_commits(monkeypatch, config):
         otp_auth.verify_login_otp(str(challenge["id"]), "000000")
     assert conn.committed
     assert any("attempt_count = attempt_count + 1" in statement for statement, _ in conn.cursor_instance.statements)
+
+
+def test_expired_signup_challenge_is_rejected(monkeypatch, config):
+    challenge = {
+        "id": uuid4(), "user_id": None, "email_normalized": "expired@example.com",
+        "purpose": "signup",
+        "otp_hash": otp_auth.otp_hmac("123456", config.otp_pepper.encode()),
+        "expires_at": datetime.now(timezone.utc) - timedelta(seconds=1),
+        "attempt_count": 0, "max_attempts": 5, "consumed_at": None, "locked_at": None,
+    }
+    conn = FakeConnection([challenge])
+    monkeypatch.setattr(otp_auth, "_connect", lambda: conn)
+    with pytest.raises(ValueError, match="Invalid or expired"):
+        otp_auth.verify_login_otp(str(challenge["id"]), "123456")
+    assert len(conn.cursor_instance.statements) == 1
+
+
+def test_consumed_signup_challenge_cannot_be_replayed(monkeypatch, config):
+    challenge = {
+        "id": uuid4(), "user_id": None, "email_normalized": "replay@example.com",
+        "purpose": "signup",
+        "otp_hash": otp_auth.otp_hmac("123456", config.otp_pepper.encode()),
+        "expires_at": datetime.now(timezone.utc) + timedelta(minutes=1),
+        "attempt_count": 0, "max_attempts": 5,
+        "consumed_at": datetime.now(timezone.utc), "locked_at": None,
+    }
+    conn = FakeConnection([challenge])
+    monkeypatch.setattr(otp_auth, "_connect", lambda: conn)
+    with pytest.raises(ValueError, match="Invalid or expired"):
+        otp_auth.verify_login_otp(str(challenge["id"]), "123456")
+    assert len(conn.cursor_instance.statements) == 1
+
+
+def test_fifth_wrong_attempt_locks_signup_challenge(monkeypatch, config):
+    challenge = {
+        "id": uuid4(), "user_id": None, "email_normalized": "lock@example.com",
+        "purpose": "signup",
+        "otp_hash": otp_auth.otp_hmac("999999", config.otp_pepper.encode()),
+        "expires_at": datetime.now(timezone.utc) + timedelta(minutes=1),
+        "attempt_count": 4, "max_attempts": 5, "consumed_at": None, "locked_at": None,
+    }
+    conn = FakeConnection([challenge])
+    monkeypatch.setattr(otp_auth, "_connect", lambda: conn)
+    with pytest.raises(ValueError, match="Invalid or expired"):
+        otp_auth.verify_login_otp(str(challenge["id"]), "000000")
+    update = next(sql for sql, _ in conn.cursor_instance.statements if sql.startswith("update satyam_private.otp_verifications"))
+    assert "attempt_count + 1 >= max_attempts" in update
+    assert conn.committed
+
+
+def test_daily_quota_exhaustion_does_not_send_provider_email(monkeypatch, config):
+    conn = FakeConnection([{"allowed": False}])
+    monkeypatch.setattr(otp_auth, "_connect", lambda: conn)
+    provider_calls = []
+    monkeypatch.setattr(otp_auth.httpx, "post", lambda *args, **kwargs: provider_calls.append(True))
+    result = otp_auth.send_login_otp("quota@example.com")
+    assert result["status"] == "otp_sent"
+    assert result["challenge_id"]
+    assert provider_calls == []
+    assert len(conn.cursor_instance.statements) == 1
+
+
+def test_signup_challenge_stores_hmac_digest_not_raw_otp(monkeypatch, config):
+    conn = FakeConnection([{"allowed": True}, None])
+    monkeypatch.setattr(otp_auth, "_connect", lambda: conn)
+    monkeypatch.setattr(otp_auth.secrets, "randbelow", lambda _n: 123456)
+    class Response:
+        is_error = False
+    sent_payload = {}
+    def fake_post(*args, **kwargs):
+        sent_payload.update(kwargs["json"])
+        return Response()
+    monkeypatch.setattr(otp_auth.httpx, "post", fake_post)
+    otp_auth.send_login_otp("hash-check@example.com")
+    params = next(params for sql, params in conn.cursor_instance.statements if sql.startswith("insert into satyam_private.otp_verifications"))
+    assert params[4] == otp_auth.otp_hmac("123456", config.otp_pepper.encode())
+    assert params[4] != "123456"
+    assert "123456" in sent_payload["text"]
