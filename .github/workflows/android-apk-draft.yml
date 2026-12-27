@@ -1,26 +1,26 @@
-name: "[DRAFT] SATYAM AI Android debug APK"
+name: "[DRAFT] SATYAM AI Android debug APK — custom OTP"
 
 on:
   push:
     branches:
-      - feat/android-apk-workflow-draft
+      - feat/android-auth-cleanup
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: satyam-ai-android-debug-${{ github.ref }}
+  group: satyam-ai-android-auth-cleanup-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   android-debug:
-    name: Preflight, build, and upload debug APK
-    if: github.ref == 'refs/heads/feat/android-apk-workflow-draft'
+    name: Custom OTP preflight, build, and upload debug APK
+    if: github.ref == 'refs/heads/feat/android-auth-cleanup'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
-      - name: Checkout isolated APK branch
+      - name: Checkout isolated auth-cleanup branch
         uses: actions/checkout@v4
 
       - name: Set up Node.js
@@ -58,11 +58,12 @@ jobs:
           npx cap sync android
           node scripts/patch-android-manifest.mjs
 
-      - name: Verify app identity and auth deep link
+      - name: Verify custom OTP only and no legacy auth deep link
         run: |
           grep -q 'applicationId "com.satyam.ai"' android/app/build.gradle
-          grep -q 'android:scheme="satyamai"' android/app/src/main/AndroidManifest.xml
-          grep -q 'android:host="login-callback"' android/app/src/main/AndroidManifest.xml
+          ! grep -q 'android:scheme="satyamai"' android/app/src/main/AndroidManifest.xml
+          ! grep -q 'android:host="login-callback"' android/app/src/main/AndroidManifest.xml
+          ! grep -R -n -E 'login-callback|exchangeCodeForSession|signInWithOtp|verifyOtp\(' src capacitor.config.ts
 
       - name: Assemble debug APK
         working-directory: android
@@ -71,7 +72,7 @@ jobs:
       - name: Upload debug APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: satyam-ai-android-debug
+          name: satyam-ai-android-custom-otp-debug
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
