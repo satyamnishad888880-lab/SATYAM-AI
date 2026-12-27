@@ -57,11 +57,14 @@ def test_session_hash_rejects_malformed_or_wrong_length_token():
 def test_otp_verification_uses_constant_time_comparison_in_backend():
     source = (Path(__file__).parents[1] / "app" / "core" / "custom_auth.py").read_text(encoding="utf-8")
     migration = (Path(__file__).parents[1] / "migrations" / "20261227_03_custom_otp_least_privilege.sql").read_text(encoding="utf-8").lower()
+    security_migration = (Path(__file__).parents[1] / "migrations" / "20261227_02_custom_otp_security_functions.sql").read_text(encoding="utf-8").lower()
     assert "for update" in source.lower()
     assert "verify_otp_hmac(code, challenge[\"otp_hash\"], pepper)" in source
     assert "hmac.compare_digest" in (Path(__file__).parents[1] / "app" / "core" / "otp_crypto.py").read_text(encoding="utf-8")
     assert "drop function if exists satyam_private.verify_otp_and_create_session" in migration
     assert "otp_hash <>" not in migration
+    assert "otp_hash <>" not in security_migration
+    assert "verify_otp_and_create_session" not in security_migration
 
 
 def test_least_privilege_migration_revokes_broad_grants():
