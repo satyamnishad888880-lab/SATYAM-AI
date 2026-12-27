@@ -98,7 +98,6 @@ async def resend_webhook(request: Request):
     with _lock:
         if event_id in _seen_events:
             return {"accepted": True, "duplicate": True}
-        _seen_events[event_id] = now
         for key in list(_seen_events):
             if now - _seen_events[key] > 600:
                 del _seen_events[key]
@@ -136,6 +135,7 @@ async def resend_webhook(request: Request):
                 item for item in _messages[address]
                 if received_at - item["received_at"] <= int(os.environ.get("E2E_EMAIL_TTL_SECONDS", "300"))
             ]
+        _seen_events[event_id] = received_at
     return {"accepted": True}
 
 
