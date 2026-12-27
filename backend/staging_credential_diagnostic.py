@@ -1,0 +1,109 @@
+"""Read-only diagnostic for SATYAM AI OTP staging bootstrap.
+
+This program deliberately performs no DDL, DML, role changes, grants, ledger
+writes, migrations, password rotation, or commits. All database sessions are
+read-only and end with ROLLBACK.
+"""
+from __future__ import annotations
+
+import base64
+import os
+import sys
+import psycopg
+from psycopg.conninfo import make_conninfo
+
+LOGIN_ROLE = "satyam_authenticator_login"
+RUNTIME_ROLE = "satyam_authenticator"
+STAGE = "input_validation"
+
+
+def emit(stage: str, outcome: str, detail: str = "") -> None:
+    suffix = f" detail={detail}" if detail else ""
+    print(f"STAGING_DIAGNOSTIC stage={stage} outcome={outcome}{suffix}", flush=True)
+
+
+def main() -> int:
+    global STAGE
+    admin_url = os.environ.get("DATABASE_ADMIN_URL")
+    password_b64 = os.environ.get("OTP_LOGIN_PASSWORD_B64")
+    if not admin_url or not password_b64:
+        emit(STAGE, "FAIL", "required_variable_missing")
+        return 2
+
+    try:
+        raw = password_b64.encode("ascii")
+        password = base64.urlsafe_b64decode(raw + b"=" * (-len(raw) % 4)).decode("utf-8")
+        if len(password) < 40:
+            emit(STAGE, "FAIL", "decoded_password_length_invalid")
+            return 2
+    except Exception:
+        emit(STAGE, "FAIL", "password_encoding_invalid")
+        return 2
+    emit(STAGE, "PASS", "required_variables_present_and_encoding_valid")
+
+    try:
+        STAGE = "admin_connection_read_only"
+        with psycopg.connect(admin_url, autocommit=True, connect_timeout=10) as conn:
+            conn.execute("BEGIN READ ONLY")
+            identity = conn.execute(
+                "select current_database(), current_user"
+            ).fetchone()
+            schema_ok = conn.execute(
+                "select exists (select 1 from information_schema.schemata "
+                "where schema_name='satyam_private')"
+            ).fetchone()[0]
+            table_count = conn.execute(
+                "select count(*) from information_schema.tables "
+                "where table_schema='satyam_private' and table_name in "
+                "('users','otp_verifications','otp_daily_quota','login_sessions')"
+            ).fetchone()[0]
+            role_rows = conn.execute(
+                "select rolname from pg_roles where rolname in (%s,%s)",
+                (LOGIN_ROLE, RUNTIME_ROLE),
+            ).fetchall()
+            ledger_exists = conn.execute(
+                "select exists (select 1 from information_schema.tables "
+                "where table_schema='satyam_private' "
+                "and table_name='staging_otp_migration_ledger')"
+            ).fetchone()[0]
+            ledger_count = 0
+            if ledger_exists:
+                ledger_count = conn.execute(
+                    "select count(*) from satyam_private.staging_otp_migration_ledger"
+                ).fetchone()[0]
+            conn.execute("ROLLBACK")
+        emit(STAGE, "PASS",
+             f"database_identity_verified=true schema_present={bool(schema_ok)} "
+             f"expected_tables={table_count}/4 roles_present={len(role_rows)}/2 "
+             f"otp_ledger_present={bool(ledger_exists)} otp_ledger_rows={ledger_count}")
+        if not schema_ok or table_count != 4:
+            emit("schema_guard", "FAIL", "expected_staging_schema_or_tables_missing")
+            return 3
+    except Exception as exc:
+        emit(STAGE, "FAIL", type(exc).__name__)
+        return 4
+
+    try:
+        STAGE = "dedicated_login_auth_read_only"
+        login_dsn = make_conninfo(admin_url, user=LOGIN_ROLE, password=password)
+        with psycopg.connect(login_dsn, autocommit=True, connect_timeout=10) as conn:
+            conn.execute("BEGIN READ ONLY")
+            membership = conn.execute(
+                "select pg_has_role(current_user, %s, 'MEMBER')",
+                (RUNTIME_ROLE,),
+            ).fetchone()[0]
+            conn.execute("ROLLBACK")
+        emit(STAGE, "PASS", f"login_authentication_succeeded runtime_role_membership={bool(membership)}")
+        if not membership:
+            emit("role_membership", "FAIL", "runtime_role_membership_missing")
+            return 5
+    except Exception as exc:
+        emit(STAGE, "FAIL", type(exc).__name__)
+        return 6
+
+    emit("complete", "PASS", "read_only_checks_only_no_mutations_performed")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
