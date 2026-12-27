@@ -22,11 +22,11 @@ revoke all on all sequences in schema satyam_private from public;
 revoke all on function satyam_private.reserve_daily_otp_quota(text)
     from public;
 revoke all on function satyam_private.rotate_login_session(text, text, timestamptz, text, text)
-    from public, anon, authenticated, service_role;
+    from public;
 revoke all on function satyam_private.revoke_login_session(text)
-    from public, anon, authenticated, service_role;
+    from public;
 revoke all on function satyam_private.verify_login_session(text)
-    from public, anon, authenticated, service_role;
+    from public;
 
 -- Remove the obsolete SQL OTP verifier (it used non-constant-time text equality).
 drop function if exists satyam_private.verify_otp_and_create_session(
@@ -167,9 +167,9 @@ create policy satyam_backend_sessions_update on satyam_private.login_sessions
     for update to satyam_authenticator using (true) with check (true);
 
 alter default privileges in schema satyam_private
-    revoke all on tables from public, anon, authenticated, service_role;
+    revoke all on tables from public;
 alter default privileges in schema satyam_private
-    revoke all on sequences from public, anon, authenticated, service_role;
+    revoke all on sequences from public;
 
 commit;
 
