@@ -26,22 +26,24 @@ def test_runtime_role_is_non_bypass_and_has_only_required_grants():
         conn.execute("set local role satyam_authenticator")
         grants = conn.execute(
             """select
-                has_table_privilege(current_user, 'satyam_private.users', 'SELECT'),
-                has_table_privilege(current_user, 'satyam_private.users', 'INSERT'),
-                has_table_privilege(current_user, 'satyam_private.otp_verifications', 'SELECT'),
-                has_table_privilege(current_user, 'satyam_private.otp_verifications', 'INSERT'),
-                has_table_privilege(current_user, 'satyam_private.otp_verifications', 'UPDATE'),
-                has_table_privilege(current_user, 'satyam_private.login_sessions', 'INSERT'),
+                has_column_privilege(current_user, 'satyam_private.users', 'id', 'SELECT'),
+                has_column_privilege(current_user, 'satyam_private.users', 'password_hash', 'SELECT'),
+                has_column_privilege(current_user, 'satyam_private.users', 'phone_number', 'SELECT'),
+                has_column_privilege(current_user, 'satyam_private.otp_verifications', 'otp_hash', 'SELECT'),
+                has_column_privilege(current_user, 'satyam_private.otp_verifications', 'attempt_count', 'UPDATE'),
+                has_column_privilege(current_user, 'satyam_private.login_sessions', 'user_id', 'SELECT'),
+                has_column_privilege(current_user, 'satyam_private.login_sessions', 'ip_hash', 'SELECT'),
+                has_column_privilege(current_user, 'satyam_private.login_sessions', 'last_seen_at', 'UPDATE'),
                 has_table_privilege(current_user, 'satyam_private.login_sessions', 'DELETE'),
                 has_table_privilege(current_user, 'satyam_private.login_attempts', 'SELECT'),
                 has_table_privilege(current_user, 'satyam_private.otp_daily_quota', 'DELETE'),
                 has_function_privilege(current_user, 'satyam_private.verify_login_session(text)', 'EXECUTE'),
                 has_function_privilege(current_user, 'satyam_private.revoke_login_session(text)', 'EXECUTE'),
-                has_function_privilege(current_user, 'satyam_private.create_login_session(uuid,text,timestamp with time zone,text,text)', 'EXECUTE'),
-                has_function_privilege(current_user, 'satyam_private.rotate_login_session(text,text,timestamp with time zone,text,text)', 'EXECUTE')
+                has_function_privilege(current_user, 'satyam_private.create_login_session(uuid,text,timestamptz,text,text)', 'EXECUTE'),
+                has_function_privilege(current_user, 'satyam_private.rotate_login_session(text,text,timestamptz,text,text)', 'EXECUTE')
             """
         ).fetchone()
-    assert grants == (True, False, True, True, True, True, False, False, False, True, True, False, False)
+    assert grants == (True, False, False, True, True, True, False, True, False, False, False, True, True, False, False)
 
 
 @pytest.mark.parametrize("role", ["anon", "authenticated", "service_role"])
