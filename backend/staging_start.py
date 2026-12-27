@@ -21,7 +21,7 @@ def main():
             version = pathlib.Path(item).name
             if conn.execute("select 1 from public.staging_schema_migrations where version=%s", (version,)).fetchone():
                 continue
-            conn.execute((ROOT / item).read_text())
+            conn.execute((ROOT / item).read_text(), prepare=False)
             conn.execute("insert into public.staging_schema_migrations(version) values (%s)", (version,))
         conn.execute(sql.SQL("alter role satyam_authenticator_login with password {}").format(sql.Literal(login_password)))
     runtime = urlunparse(parsed._replace(netloc=f"satyam_authenticator_login:{login_password}@{parsed.hostname}:{parsed.port or 5432}"))
