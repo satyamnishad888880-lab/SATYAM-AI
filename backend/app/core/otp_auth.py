@@ -10,6 +10,7 @@ import psycopg
 from psycopg.rows import dict_row
 
 import os
+import base64
 from types import SimpleNamespace
 from app.core.otp_crypto import issue_session_token, otp_hmac, verify_otp_hmac, hash_session_token
 
@@ -22,7 +23,7 @@ GENERIC_SEND_RESPONSE = {
 def _config():
     cfg = SimpleNamespace(
         database_admin_url=os.environ.get("DATABASE_ADMIN_URL"),
-        otp_login_password=os.environ.get("OTP_LOGIN_PASSWORD"),
+        otp_login_password_b64=os.environ.get("OTP_LOGIN_PASSWORD_B64"),
         otp_pepper=os.environ.get("OTP_PEPPER"),
         resend_api_key=os.environ.get("RESEND_API_KEY"),
         resend_from_email=os.environ.get("RESEND_FROM_EMAIL"),
@@ -30,7 +31,7 @@ def _config():
     )
     required = {
         "DATABASE_ADMIN_URL": cfg.database_admin_url,
-        "OTP_LOGIN_PASSWORD": cfg.otp_login_password,
+        "OTP_LOGIN_PASSWORD_B64": cfg.otp_login_password_b64,
         "OTP_PEPPER": cfg.otp_pepper,
         "RESEND_API_KEY": cfg.resend_api_key,
         "RESEND_FROM_EMAIL": cfg.resend_from_email,
@@ -49,7 +50,7 @@ def _connect():
     dsn = psycopg.conninfo.make_conninfo(
         cfg.database_admin_url,
         user="satyam_authenticator_login",
-        password=cfg.otp_login_password,
+        password=base64.urlsafe_b64decode(cfg.otp_login_password_b64 + "=" * (-len(cfg.otp_login_password_b64) % 4)).decode("utf-8"),
     )
     conn = psycopg.connect(dsn, row_factory=dict_row)
     conn.execute("SET ROLE satyam_authenticator")
