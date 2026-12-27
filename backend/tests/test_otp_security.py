@@ -69,7 +69,9 @@ def test_least_privilege_migration_revokes_broad_grants():
     assert "create role satyam_authenticator nologin noinherit nobypassrls" in migration
     assert "create role satyam_authenticator_login login noinherit nobypassrls" in migration
     assert "revoke all on all tables in schema satyam_private from public, anon, authenticated, service_role" in migration
-    assert "grant select, insert, update on satyam_private.otp_verifications to satyam_authenticator" in migration
-    assert "grant select, insert, update on satyam_private.login_sessions to satyam_authenticator" in migration
+    assert "grant select (id, user_id, email_normalized, otp_hash, expires_at" in migration
+    assert "grant select (id, user_id, session_token_hash, expires_at, revoked_at, family_id)" in migration
+    assert "grant update (revoked_at, last_seen_at)" in migration
+    assert "grant select on satyam_private.users" not in migration
     assert "grant select, insert, update, delete" not in migration
     assert "grant execute on function satyam_private.verify_login_session(text) to satyam_authenticator" in migration
