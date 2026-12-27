@@ -101,10 +101,21 @@ def main() -> int:
         # Emit only structured PostgreSQL identifiers; never exception text or DSNs.
         if isinstance(exc, psycopg.Error):
             sqlstate = exc.sqlstate or "none"
+            raw_error = str(exc).lower()
+            categories = (
+                ("password_authentication_failed", ("password authentication failed", "invalid password")),
+                ("role_authentication_config", ("does not exist", "no pg_hba.conf entry", "pg_hba.conf")),
+                ("hostname_resolution", ("could not translate host name", "name or service not known", "temporary failure in name resolution")),
+                ("connection_refused", ("connection refused",)),
+                ("connection_timeout", ("timeout expired", "connection timed out", "operation timed out")),
+                ("tls_or_ssl_configuration", ("ssl error", "certificate verify failed", "no encryption")),
+                ("network_unreachable", ("network is unreachable", "no route to host")),
+            )
+            category = next((name for name, phrases in categories if any(p in raw_error for p in phrases)), "unclassified_client_connection_error")
             diag = getattr(exc, "diag", None)
             severity = getattr(diag, "severity_nonlocalized", None) if diag else None
             safe_severity = severity if severity in {"FATAL", "ERROR", "PANIC"} else "unknown"
-            emit(STAGE, "FAIL", f"exception={type(exc).__name__} sqlstate={sqlstate} severity={safe_severity}")
+            emit(STAGE, "FAIL", f"exception={type(exc).__name__} sqlstate={sqlstate} severity={safe_severity} category={category}")
         else:
             emit(STAGE, "FAIL", f"exception={type(exc).__name__} sqlstate=not_applicable")
         return 6
