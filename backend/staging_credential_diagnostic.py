@@ -98,7 +98,15 @@ def main() -> int:
             emit("role_membership", "FAIL", "runtime_role_membership_missing")
             return 5
     except Exception as exc:
-        emit(STAGE, "FAIL", type(exc).__name__)
+        # Emit only structured PostgreSQL identifiers; never exception text or DSNs.
+        if isinstance(exc, psycopg.Error):
+            sqlstate = exc.sqlstate or "none"
+            diag = getattr(exc, "diag", None)
+            severity = getattr(diag, "severity_nonlocalized", None) if diag else None
+            safe_severity = severity if severity in {"FATAL", "ERROR", "PANIC"} else "unknown"
+            emit(STAGE, "FAIL", f"exception={type(exc).__name__} sqlstate={sqlstate} severity={safe_severity}")
+        else:
+            emit(STAGE, "FAIL", f"exception={type(exc).__name__} sqlstate=not_applicable")
         return 6
 
     emit("complete", "PASS", "read_only_checks_only_no_mutations_performed")
