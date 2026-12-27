@@ -17,25 +17,25 @@ ROLE = "satyam_authenticator_login"
 RUNTIME_ROLE = "satyam_authenticator"
 
 MIGRATIONS = {
-    "20261227_04_staging_otp_signup_permissions.sql": """
-        grant insert (email, email_verified_at, status)
-            on satyam_private.users to satyam_authenticator;
-        drop policy if exists satyam_backend_users_signup_insert
-            on satyam_private.users;
-        create policy satyam_backend_users_signup_insert
+    "20261227_04_staging_otp_signup_permissions.sql": [
+        """grant insert (email, email_verified_at, status)
+            on satyam_private.users to satyam_authenticator""",
+        """drop policy if exists satyam_backend_users_signup_insert
+            on satyam_private.users""",
+        """create policy satyam_backend_users_signup_insert
             on satyam_private.users for insert to satyam_authenticator
             with check (
                 status = 'active'
                 and email_verified_at is not null
                 and email_verified_at <= clock_timestamp()
-            );
-    """,
-    "20261227_05_staging_otp_purpose_read.sql": """
-        grant select (id, user_id, email_normalized, purpose, otp_hash,
+            )""",
+    ],
+    "20261227_05_staging_otp_purpose_read.sql": [
+        """grant select (id, user_id, email_normalized, purpose, otp_hash,
                       expires_at, attempt_count, max_attempts,
                       consumed_at, locked_at)
-            on satyam_private.otp_verifications to satyam_authenticator;
-    """,
+            on satyam_private.otp_verifications to satyam_authenticator""",
+    ],
 }
 
 
@@ -111,7 +111,7 @@ def main() -> None:
 
         conn.execute("grant usage on schema satyam_private to satyam_authenticator")
         for name, statement in MIGRATIONS.items():
-            checksum = hashlib.sha256(statement.encode("utf-8")).hexdigest()
+            checksum = hashlib.sha256("\\n".join(statements).encode("utf-8")).hexdigest()
             prior = conn.execute(
                 "select checksum_sha256 from satyam_private.staging_otp_migration_ledger "
                 "where migration_name=%s",
@@ -120,7 +120,7 @@ def main() -> None:
             if prior and prior[0] != checksum:
                 raise RuntimeError("Migration checksum mismatch")
             if not prior:
-                conn.execute(statement)
+                for statement in statements:\n                    conn.execute(statement)
                 conn.execute(
                     "insert into satyam_private.staging_otp_migration_ledger "
                     "(migration_name, checksum_sha256) values (%s,%s)",
