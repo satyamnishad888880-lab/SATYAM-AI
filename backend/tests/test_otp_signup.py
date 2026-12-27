@@ -334,3 +334,13 @@ def test_signup_verification_serializes_email_and_migration_has_unique_guard(mon
     migration = Path(__file__).parents[1] / "migrations" / "20261227_custom_otp_engine.sql"
     migration_sql = migration.read_text(encoding="utf-8")
     assert "create unique index users_email_normalized_uidx" in migration_sql
+
+
+def test_staging_least_privilege_grant_includes_otp_purpose_column():
+    from pathlib import Path
+
+    migration = Path(__file__).parents[1] / "migrations" / "20261227_05_staging_otp_purpose_read.sql"
+    sql = migration.read_text(encoding="utf-8")
+    assert "grant select (id, user_id, email_normalized, purpose, otp_hash" in sql
+    assert "to satyam_authenticator" in sql
+    assert "live Supabase" in sql
