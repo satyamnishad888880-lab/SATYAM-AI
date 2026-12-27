@@ -7,9 +7,6 @@ from __future__ import annotations
 
 import hashlib
 import os
-import re
-import sys
-
 import psycopg
 from psycopg import sql
 
@@ -110,7 +107,7 @@ def main() -> None:
             ).fetchone()[0]
 
         conn.execute("grant usage on schema satyam_private to satyam_authenticator")
-        for name, statement in MIGRATIONS.items():
+        for name, statements in MIGRATIONS.items():
             checksum = hashlib.sha256("\\n".join(statements).encode("utf-8")).hexdigest()
             prior = conn.execute(
                 "select checksum_sha256 from satyam_private.staging_otp_migration_ledger "
@@ -120,7 +117,8 @@ def main() -> None:
             if prior and prior[0] != checksum:
                 raise RuntimeError("Migration checksum mismatch")
             if not prior:
-                for statement in statements:\n                    conn.execute(statement)
+                for statement in statements:
+                    conn.execute(statement)
                 conn.execute(
                     "insert into satyam_private.staging_otp_migration_ledger "
                     "(migration_name, checksum_sha256) values (%s,%s)",
