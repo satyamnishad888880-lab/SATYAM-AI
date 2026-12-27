@@ -10,7 +10,7 @@ begin;
 
 create schema if not exists satyam_private;
 
-revoke all on schema satyam_private from public, anon, authenticated;
+revoke all on schema satyam_private from public;
 
 
 create table satyam_private.users (
