@@ -150,6 +150,14 @@ def main() -> None:
                   and tablename='users'
                   and policyname='satyam_backend_users_signup_insert')
         """).fetchone()
+        print(
+            "STAGING_PERMISSION_CHECKS "
+            f"login_member={bool(checks[0])} "
+            f"purpose_select={bool(checks[1])} "
+            f"users_insert={bool(checks[2])} "
+            f"signup_policy={bool(checks[3])}",
+            flush=True,
+        )
         if not all(checks):
             raise RuntimeError("Staging permission verification failed")
         conn.commit()
