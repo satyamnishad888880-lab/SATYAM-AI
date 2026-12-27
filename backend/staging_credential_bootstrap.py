@@ -13,6 +13,7 @@ from psycopg import sql
 
 ROLE = "satyam_authenticator_login"
 RUNTIME_ROLE = "satyam_authenticator"
+CURRENT_STAGE = "startup"
 
 MIGRATIONS = {
     "20261227_04_staging_otp_signup_permissions.sql": [
@@ -44,7 +45,8 @@ def safe_fail(exc: Exception) -> None:
 
 
 def main() -> None:
-    stage = "input_validation"
+    global CURRENT_STAGE
+    CURRENT_STAGE = "input_validation"
     admin_url = os.environ.get("DATABASE_ADMIN_URL")
     password_b64 = os.environ.get("OTP_LOGIN_PASSWORD_B64")
     if not admin_url or not password_b64:
@@ -53,9 +55,9 @@ def main() -> None:
     if len(password) < 40:
         raise RuntimeError("Required staging bootstrap inputs are missing or invalid")
 
-    stage = "admin_database_connection"
+    CURRENT_STAGE = "admin_database_connection"
     with psycopg.connect(admin_url, autocommit=False) as conn:
-        stage = "schema_guard"
+        CURRENT_STAGE = "schema_guard"
         # Refuse to run against a database without the expected isolated schema.
         schema = conn.execute(
             "select exists (select 1 from information_schema.schemata "
@@ -69,7 +71,7 @@ def main() -> None:
         if not schema or tables != 4:
             raise RuntimeError("Expected OTP staging schema is not present")
 
-        stage = "role_password_rotation"
+        CURRENT_STAGE = "role_password_rotation"
         conn.execute("""
             do $
             begin
@@ -93,7 +95,7 @@ def main() -> None:
             )
         )
 
-        stage = "migration_ledger_and_permissions"
+        CURRENT_STAGE = "migration_ledger_and_permissions"
         # Preserve the existing public staging_schema_migrations ledger.
         # Track these isolated OTP grants in a dedicated private ledger so
         # the older three-entry ledger is not misinterpreted or rewritten.
@@ -134,7 +136,7 @@ def main() -> None:
                     (name, checksum),
                 )
 
-        stage = "permission_verification"
+        CURRENT_STAGE = "permission_verification"
         checks = conn.execute("""
             select
               pg_has_role('satyam_authenticator_login','satyam_authenticator','MEMBER'),
@@ -165,5 +167,5 @@ if __name__ == "__main__":
     except SystemExit:
         raise
     except Exception as exc:
-        print(f"STAGING_BOOTSTRAP_STAGE={locals().get(chr(115)+chr(116)+chr(97)+chr(103)+chr(101), chr(117)+chr(110)+chr(107)+chr(110)+chr(111)+chr(119)+chr(110))}")
+        print(f"STAGING_BOOTSTRAP_STAGE={CURRENT_STAGE}")
         safe_fail(exc)
