@@ -108,9 +108,11 @@ broad `service_role` table grants and creates a NOLOGIN, NOBYPASSRLS runtime
 role plus a separate NOINHERIT login role. A database administrator must set
 the login password out of band and configure `DATABASE_URL` for that login;
 the application then switches to `satyam_authenticator` on each connection.
-The runtime role receives only SELECT on users; SELECT/INSERT/UPDATE on OTP,
-quota, and session tables; and the specific required function EXECUTE grants.
-It receives no DELETE, TRUNCATE, login_attempts access, or BYPASSRLS. Browser
+The runtime role receives column-level SELECT on only the user ID, normalized
+email, and status; narrow SELECT/INSERT/UPDATE columns on OTP, quota, and
+session tables; and only the required function EXECUTE grants. Password hashes,
+phone numbers, session IP/user-agent metadata, DELETE, TRUNCATE, and
+`login_attempts` are not readable or writable by this role; it has no BYPASSRLS. Browser
 roles and service_role have no grants on the private auth tables.
 
 This remains a draft: CI proof against disposable PostgreSQL does not apply
