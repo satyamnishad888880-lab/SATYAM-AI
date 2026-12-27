@@ -44,18 +44,25 @@ async function authRequest(path, body, token) {
 
 async function sendOtp(email) {
   const result = await authRequest("/api/v1/auth/send-otp", { email });
-  if (!result.challenge_id) throw new Error("The sign-in service did not return a challenge. Please try again.");
+  if (!result.challenge_id || result.status !== "otp_sent") {
+    throw new Error("The sign-in service did not return a valid challenge. Please try again.");
+  }
   return result;
 }
 
 async function verifyOtp(challengeId, code) {
   const result = await authRequest("/api/v1/auth/verify-otp", { challenge_id: challengeId, code });
-  if (!result.access_token || !result.user?.id || !result.expires_at) {
+  if (result.status !== "authenticated" || result.token_type !== "bearer" ||
+      !result.access_token || !result.user?.id || !result.user?.email || !result.expires_at ||
+      Date.parse(result.expires_at) <= Date.now()) {
     throw new Error("The sign-in service returned an incomplete session.");
   }
   session = result;
   try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(session)); }
-  catch { session = null; throw new Error("Secure session storage is unavailable on this device."); }
+  catch {
+    session = null;
+    throw new Error("Secure session storage is unavailable on this device.");
+  }
   emitAuthState("SIGNED_IN");
   return session;
 }

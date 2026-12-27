@@ -1,12 +1,8 @@
-"""Draft-only custom email OTP and opaque session service.
-
-Requires a private PostgreSQL connection string. Never expose DATABASE_URL,
-OTP_PEPPER, RESEND_API_KEY, or raw session tokens to the browser or logs.
-"""
+"""Email OTP signup/login and opaque session service for isolated staging."""
 from __future__ import annotations
 
 import secrets
-from uuid import uuid4
+from uuid import UUID, uuid4
 from datetime import datetime, timedelta, timezone
 from email_validator import validate_email, EmailNotValidError
 import httpx
@@ -17,7 +13,10 @@ import os
 from types import SimpleNamespace
 from app.core.otp_crypto import issue_session_token, otp_hmac, verify_otp_hmac, hash_session_token
 
-GENERIC_SEND_RESPONSE = {"message": "If the address is eligible, a sign-in code has been sent."}
+GENERIC_SEND_RESPONSE = {
+    "message": "If the address is eligible, a sign-in code has been sent.",
+    "status": "otp_sent",
+}
 
 
 def _config():
@@ -43,8 +42,8 @@ def _config():
 def _connect():
     cfg = _config()
     conn = psycopg.connect(cfg.database_url, row_factory=dict_row)
-    # DATABASE_URL must authenticate as satyam_authenticator_login, a
-    # non-privileged login granted membership in this NOLOGIN runtime role.
+    # DATABASE_URL authenticates as satyam_authenticator_login, a restricted
+    # login granted membership in the NOLOGIN satyam_authenticator role.
     conn.execute("SET ROLE satyam_authenticator")
     return conn
 
@@ -56,6 +55,16 @@ def normalize_email(value: str) -> str:
         raise ValueError("Enter a valid email address")
 
 
+def _lock_email(cur, normalized: str) -> None:
+    # A stable transaction-scoped lock serializes signup/login challenge
+    # decisions for one normalized email. The unique index remains the final
+    # integrity guard if any writer bypasses this service.
+    cur.execute(
+        "select pg_advisory_xact_lock(hashtextextended(%s, 0))",
+        (normalized,),
+    )
+
+
 def send_login_otp(email: str) -> dict:
     cfg = _config()
     normalized = normalize_email(email)
@@ -63,8 +72,9 @@ def send_login_otp(email: str) -> dict:
     digest = otp_hmac(code, cfg.otp_pepper.encode("utf-8"))
     challenge_id = uuid4()
 
-    # Reserve quota and create the challenge in one PostgreSQL transaction.
-    # A generic response prevents account-existence disclosure.
+    # Quota reservation, email serialization, and challenge insert are one
+    # transaction. Unknown, disabled, deleted, and over-quota addresses all
+    # receive the same response to prevent account enumeration.
     with _connect() as conn:
         with conn.cursor() as cur:
             cur.execute(
@@ -72,22 +82,28 @@ def send_login_otp(email: str) -> dict:
                 (normalized,),
             )
             quota = cur.fetchone()["allowed"]
+            if not quota:
+                return {"challenge_id": str(challenge_id), **GENERIC_SEND_RESPONSE}
+
+            _lock_email(cur, normalized)
             cur.execute(
-                "select id from satyam_private.users where email_normalized=%s and status='active'",
+                """select id, status from satyam_private.users
+                    where email_normalized=%s""",
                 (normalized,),
             )
             user = cur.fetchone()
-            if not quota or not user:
+            if user and user["status"] != "active":
                 return {"challenge_id": str(challenge_id), **GENERIC_SEND_RESPONSE}
+
+            purpose = "login" if user else "signup"
             cur.execute(
                 """insert into satyam_private.otp_verifications
                    (id, user_id, email_normalized, purpose, otp_hash, expires_at)
-                   values (%s, %s, %s, 'login', %s, now() + interval '2 minutes')""",
-                (challenge_id, user["id"], normalized, digest),
+                   values (%s, %s, %s, %s, %s, now() + interval '2 minutes')""",
+                (challenge_id, user["id"] if user else None, normalized, purpose, digest),
             )
 
-    # Provider failure is deliberately generic to the caller. The reserved
-    # quota is not refunded, preventing repeated provider-failure abuse.
+    # Provider failure is generic. Lock the challenge and do not refund quota.
     response = httpx.post(
         "https://api.resend.com/emails",
         headers={"Authorization": f"Bearer {cfg.resend_api_key}", "Content-Type": "application/json"},
@@ -107,7 +123,6 @@ def send_login_otp(email: str) -> dict:
                     where id=%s and consumed_at is null""",
                 (challenge_id,),
             )
-        return {"challenge_id": str(challenge_id), **GENERIC_SEND_RESPONSE}
     return {"challenge_id": str(challenge_id), **GENERIC_SEND_RESPONSE}
 
 
@@ -116,7 +131,7 @@ def verify_login_otp(challenge_id: str, code: str) -> dict:
     if len(code) != 6 or not code.isascii() or not code.isdigit():
         raise ValueError("Invalid or expired sign-in code")
     try:
-        challenge_uuid = __import__("uuid").UUID(challenge_id)
+        challenge_uuid = UUID(challenge_id)
     except (ValueError, TypeError, AttributeError):
         raise ValueError("Invalid or expired sign-in code")
 
@@ -124,12 +139,13 @@ def verify_login_otp(challenge_id: str, code: str) -> dict:
     pepper = cfg.otp_pepper.encode("utf-8")
     expires_at = datetime.now(timezone.utc) + timedelta(days=cfg.session_ttl_days)
 
-    # One transaction owns the row lock, constant-time digest comparison,
-    # attempt accounting/consumption, and session insert. No SQL digest equality.
+    # The challenge row lock protects attempts/consumption. The email advisory
+    # lock serializes signup verification so only one user can be created.
+    # User creation, OTP consumption, and session insertion commit atomically.
     with _connect() as conn:
         with conn.cursor() as cur:
             cur.execute(
-                """select id, user_id, email_normalized, otp_hash, expires_at,
+                """select id, user_id, email_normalized, purpose, otp_hash, expires_at,
                           attempt_count, max_attempts, consumed_at, locked_at
                      from satyam_private.otp_verifications
                     where id = %s
@@ -158,17 +174,46 @@ def verify_login_otp(challenge_id: str, code: str) -> dict:
                         where id = %s""",
                     (challenge_uuid,),
                 )
-                # Preserve the failed-attempt counter before returning the
-                # generic error; the surrounding context would otherwise roll it back.
                 conn.commit()
                 raise ValueError("Invalid or expired sign-in code")
 
-            cur.execute(
-                """select id from satyam_private.users
-                    where id = %s and status = 'active'""",
-                (challenge["user_id"],),
-            )
-            if not cur.fetchone():
+            _lock_email(cur, challenge["email_normalized"])
+            if challenge["purpose"] == "signup":
+                cur.execute(
+                    """select id, status from satyam_private.users
+                        where email_normalized=%s
+                        for update""",
+                    (challenge["email_normalized"],),
+                )
+                existing = cur.fetchone()
+                if existing:
+                    if existing["status"] != "active":
+                        raise ValueError("Invalid or expired sign-in code")
+                    user_id = existing["id"]
+                else:
+                    cur.execute(
+                        """insert into satyam_private.users
+                           (email, email_verified_at, status)
+                           values (%s, clock_timestamp(), 'active')
+                           returning id""",
+                        (challenge["email_normalized"],),
+                    )
+                    created = cur.fetchone()
+                    if not created:
+                        raise RuntimeError("User creation failed")
+                    user_id = created["id"]
+            elif challenge["purpose"] == "login" and challenge["user_id"]:
+                cur.execute(
+                    """select id from satyam_private.users
+                        where id=%s and status='active'
+                        for update""",
+                    (challenge["user_id"],),
+                )
+                active_user = cur.fetchone()
+                if not active_user:
+                    raise ValueError("Invalid or expired sign-in code")
+                user_id = active_user["id"]
+            else:
                 raise ValueError("Invalid or expired sign-in code")
 
             cur.execute(
@@ -185,20 +230,21 @@ def verify_login_otp(challenge_id: str, code: str) -> dict:
                    (user_id, session_token_hash, expires_at, user_agent, ip_hash)
                    values (%s, %s, %s, %s, %s)
                    returning id""",
-                (challenge["user_id"], issued.token_hash, expires_at, None, None),
+                (user_id, issued.token_hash, expires_at, None, None),
             )
             if not cur.fetchone():
                 raise RuntimeError("Session issuance failed")
 
     return {
+        "status": "authenticated",
         "access_token": issued.raw_token,
         "token_type": "bearer",
         "expires_at": expires_at.isoformat(),
-        "user": {"id": str(challenge["user_id"]), "email": challenge["email_normalized"]},
+        "user": {"id": str(user_id), "email": challenge["email_normalized"]},
     }
 
+
 def verify_session_token(raw_token: str) -> dict:
-    # Hashing validates canonical base64url format and never stores the raw token.
     token_hash = hash_session_token(raw_token)
     with _connect() as conn:
         row = conn.execute(

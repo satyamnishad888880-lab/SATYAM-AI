@@ -14,12 +14,12 @@ export default function AuthGate() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  const sendCode = async (event) => {
-    event.preventDefault();
+  const requestCode = async () => {
     setBusy(true); setError(""); setNotice("");
     try {
       const result = await satyamAuth.sendOtp(email.trim());
       setChallengeId(result.challenge_id);
+      setCode("");
       setStep("code");
       setNotice(t(language, "emailSent"));
     } catch (caught) {
@@ -27,12 +27,23 @@ export default function AuthGate() {
     } finally { setBusy(false); }
   };
 
+  const sendCode = async (event) => {
+    event.preventDefault();
+    await requestCode();
+  };
+
+  const resendCode = async () => {
+    // Button clicks do not provide a form event; keep resend independent.
+    await requestCode();
+  };
+
   const verifyCode = async (event) => {
     event.preventDefault();
     setBusy(true); setError(""); setNotice("");
     try {
       await satyamAuth.verifyOtp(challengeId, code.trim());
-      // satyamAuth emits the authenticated session; App.jsx opens the dashboard.
+      // The auth adapter emits SIGNED_IN only after a complete session is stored.
+      // App.jsx observes that event and opens the authenticated dashboard.
     } catch (caught) {
       setError(caught.message || t(language, "verifyError"));
     } finally { setBusy(false); }
@@ -54,7 +65,7 @@ export default function AuthGate() {
       <input className="auth-code" id="auth-code" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} placeholder="••••••" value={code} onChange={e=>setCode(e.target.value.replace(/\D/g, "").slice(0,6))} required disabled={busy}/>
       <button className="auth-submit" type="submit" disabled={busy || code.length !== 6}>{busy ? t(language, "verifying") : t(language, "verifyOpen")}</button>
       <button className="auth-back" type="button" onClick={()=>{setStep("email");setCode("");setChallengeId("");setError("");setNotice("");}}><ArrowLeft size={14}/> {t(language, "changeEmail")}</button>
-      <button className="auth-resend" type="button" onClick={sendCode} disabled={busy}>{t(language, "resend")}</button>
+      <button className="auth-resend" type="button" onClick={resendCode} disabled={busy}>{t(language, "resend")}</button>
     </form>}
     {error && <div className="auth-alert" role="alert">{error}</div>}
     {notice && <div className="auth-notice" role="status">{notice}</div>}
