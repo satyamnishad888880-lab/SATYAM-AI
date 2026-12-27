@@ -1,6 +1,8 @@
 name: PR checks
 
 on:
+  push:
+    branches: [staging/otp-only-railway]
   pull_request:
     branches: [main]
 

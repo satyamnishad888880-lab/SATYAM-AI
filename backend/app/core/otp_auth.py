@@ -104,18 +104,25 @@ def send_login_otp(email: str) -> dict:
             )
 
     # Provider failure is generic. Lock the challenge and do not refund quota.
-    response = httpx.post(
-        "https://api.resend.com/emails",
-        headers={"Authorization": f"Bearer {cfg.resend_api_key}", "Content-Type": "application/json"},
-        json={
-            "from": cfg.resend_from_email,
-            "to": [normalized],
-            "subject": "Your SATYAM AI sign-in code",
-            "text": f"Your SATYAM AI sign-in code is {code}. It expires in 2 minutes. Do not share it.",
-        },
-        timeout=15.0,
-    )
-    if response.is_error:
+    try:
+        response = httpx.post(
+            "https://api.resend.com/emails",
+            headers={"Authorization": f"Bearer {cfg.resend_api_key}", "Content-Type": "application/json"},
+            json={
+                "from": cfg.resend_from_email,
+                "to": [normalized],
+                "subject": "Your SATYAM AI sign-in code",
+                "text": f"Your SATYAM AI sign-in code is {code}. It expires in 2 minutes. Do not share it.",
+            },
+            timeout=15.0,
+        )
+        delivery_failed = response.is_error
+    except httpx.HTTPError:
+        # A timeout may have an ambiguous provider outcome; invalidate the
+        # challenge rather than leave a possibly delivered code usable.
+        delivery_failed = True
+
+    if delivery_failed:
         with _connect() as conn:
             conn.execute(
                 """update satyam_private.otp_verifications
