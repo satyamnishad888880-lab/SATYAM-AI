@@ -24,6 +24,16 @@ def emit(stage: str, outcome: str, detail: str = "") -> None:
 
 def main() -> int:
     global STAGE
+    # Hard guard: this diagnostic may run only in the named Railway staging service.
+    expected_identity = {
+        "RAILWAY_PROJECT_ID": "42bd48bf-6836-427d-955f-f3aabf129186",
+        "RAILWAY_ENVIRONMENT_ID": "f29da029-a95c-4cb8-ad8b-b9b3cb14b6e2",
+        "RAILWAY_SERVICE_ID": "20b99a5b-a47e-4b05-a46b-2820246cad9f",
+    }
+    if any(os.environ.get(key) != value for key, value in expected_identity.items()):
+        emit("staging_identity_guard", "FAIL", "project_environment_or_service_mismatch")
+        return 1
+
     admin_url = os.environ.get("DATABASE_ADMIN_URL")
     password_b64 = os.environ.get("OTP_LOGIN_PASSWORD_B64")
     if not admin_url or not password_b64:
@@ -79,6 +89,28 @@ def main() -> int:
         if not schema_ok or table_count != 4:
             emit("schema_guard", "FAIL", "expected_staging_schema_or_tables_missing")
             return 3
+
+        # Read-only catalog inspection only: no DDL, DML, or schema changes.
+        STAGE = "max_attempts_default_read_only"
+        default_row = conn.execute(
+            "select pg_get_expr(d.adbin, d.adrelid) "
+            "from pg_attribute a "
+            "join pg_class c on c.oid = a.attrelid "
+            "join pg_namespace n on n.oid = c.relnamespace "
+            "left join pg_attrdef d on d.adrelid = a.attrelid and d.adnum = a.attnum "
+            "where n.nspname = 'satyam_private' "
+            "and c.relname = 'otp_verifications' "
+            "and a.attname = 'max_attempts' and not a.attisdropped"
+        ).fetchone()
+        default_expr = default_row[0] if default_row else None
+        normalized_default = (default_expr or "").replace(" ", "").lower()
+        if normalized_default not in {"5", "5::integer", "5::int", "(5)", "(5)::integer", "(5)::int"}:
+            conn.execute("ROLLBACK")
+            emit(STAGE, "FAIL", "max_attempts_default_missing_or_not_5")
+            return 7
+        conn.execute("ROLLBACK")
+        emit(STAGE, "PASS", "max_attempts_default=5_read_only")
+
     except Exception as exc:
         emit(STAGE, "FAIL", type(exc).__name__)
         return 4
