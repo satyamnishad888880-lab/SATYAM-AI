@@ -81,6 +81,15 @@ def main() -> int:
                 ledger_count = conn.execute(
                     "select count(*) from satyam_private.staging_otp_migration_ledger"
                 ).fetchone()[0]
+
+            # Read-only catalog inspection inside the still-open read-only transaction.
+            default_row = conn.execute(
+                "select column_default from information_schema.columns "
+                "where table_schema = 'satyam_private' "
+                "and table_name = 'otp_verifications' "
+                "and column_name = 'max_attempts'"
+            ).fetchone()
+            default_expr = default_row[0] if default_row else None
             conn.execute("ROLLBACK")
         emit(STAGE, "PASS",
              f"database_identity_verified=true schema_present={bool(schema_ok)} "
@@ -90,21 +99,11 @@ def main() -> int:
             emit("schema_guard", "FAIL", "expected_staging_schema_or_tables_missing")
             return 3
 
-        # Read-only catalog inspection only: no DDL, DML, or schema changes.
         STAGE = "max_attempts_default_read_only"
-        default_row = conn.execute(
-            "select column_default from information_schema.columns "
-            "where table_schema = 'satyam_private' "
-            "and table_name = 'otp_verifications' "
-            "and column_name = 'max_attempts'"
-        ).fetchone()
-        default_expr = default_row[0] if default_row else None
         normalized_default = (default_expr or "").replace(" ", "").lower()
         if normalized_default not in {"5", "5::integer", "5::int", "(5)", "(5)::integer", "(5)::int"}:
-            conn.execute("ROLLBACK")
             emit(STAGE, "FAIL", "max_attempts_default_missing_or_not_5")
             return 7
-        conn.execute("ROLLBACK")
         emit(STAGE, "PASS", "max_attempts_default=5_read_only")
 
     except Exception as exc:
