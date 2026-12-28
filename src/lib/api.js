@@ -1,4 +1,4 @@
-import { errorFromResponse, toApiError } from "./errors.js";
+import { errorFromResponse, normalizeErrorResponseBody, toApiError } from "./errors.js";
 import { recordSafeFailure } from "./startupDiagnostics.js";
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
@@ -33,28 +33,43 @@ async function authorizedStreamRequest({ url, body, signal, apiKey }) {
   let response;
   try {
     response = await send(token);
-    if (response.status === 401 && !signal?.aborted && typeof adapter.refreshAccessToken === "function") {
+    let errorBody = {};
+    if (!response.ok) {
+      try { errorBody = normalizeErrorResponseBody(await response.json()); } catch { /* response may not be JSON */ }
+    }
+
+    // Only an OTP/session 401 should trigger token refresh. A provider-key
+    // 401 is explicitly tagged by the backend and must remain a BYOK error.
+    if (
+      response.status === 401 &&
+      errorBody.code !== "PROVIDER_KEY_INVALID" &&
+      !signal?.aborted &&
+      typeof adapter.refreshAccessToken === "function"
+    ) {
       const refreshedToken = await adapter.refreshAccessToken();
       if (refreshedToken) {
         token = refreshedToken;
         response = await send(token);
+        errorBody = {};
+        if (!response.ok) {
+          try { errorBody = normalizeErrorResponseBody(await response.json()); } catch { /* response may not be JSON */ }
+        }
       }
     }
+
+    if (!response.ok) recordSafeFailure({ type: "http.failure", check: "chat.api", statusCode: response.status });
+    if (response.status === 401 && errorBody.code !== "PROVIDER_KEY_INVALID") {
+      throw errorFromResponse(401, {
+        code: "UNAUTHORIZED",
+        message: "Your session expired. Please sign in again."
+      });
+    }
+    if (!response.ok) throw errorFromResponse(response.status, errorBody);
+    return response;
   } catch (error) {
     if (signal?.aborted) throw error;
     throw toApiError(error);
   }
-
-  if (!response.ok) recordSafeFailure({ type: "http.failure", check: "chat.api", statusCode: response.status });
-  if (response.status === 401) {
-    throw errorFromResponse(401, { code: "UNAUTHORIZED", message: "Your session expired. Please sign in again." });
-  }
-  if (!response.ok) {
-    let errorBody = {};
-    try { errorBody = await response.json(); } catch { /* response may not be JSON */ }
-    throw errorFromResponse(response.status, errorBody);
-  }
-  return response;
 }
 
 export async function* streamChat({
