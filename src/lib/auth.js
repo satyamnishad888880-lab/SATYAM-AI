@@ -21,16 +21,48 @@ function emitAuthState(event) {
   for (const listener of listeners) listener(state);
 }
 
+function getSafeApiHost() {
+  try { return new URL(API_BASE).host || "unavailable"; }
+  catch { return "unavailable"; }
+}
+
+function logFetchDiagnostic(error, startedAt) {
+  const endedAt = globalThis.performance?.now?.() ?? Date.now();
+  const rawName = typeof error?.name === "string" ? error.name : "Error";
+  const errorName = /^[A-Za-z][A-Za-z0-9]{0,39}$/.test(rawName) ? rawName : "Error";
+  const rawMessage = typeof error?.message === "string" ? error.message : "Request failed";
+  const errorMessage = rawMessage
+    .replace(/https?:\/\/[^\s"'\x60]+/gi, "[url]")
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[email]")
+    .replace(/\bBearer\s+[^\s,;]+/gi, "Bearer [redacted]")
+    .replace(/\b(?:password|token|otp|code|challenge_id|access_token|refresh_token)\b\s*[:=]\s*[^\s,;]+/gi, "[redacted]")
+    .replace(/[?&][^\s]+/g, "?[redacted]")
+    .replace(/[\r\n\t]/g, " ")
+    .slice(0, 160);
+  let origin = "unavailable";
+  try { origin = window.location.origin || "unavailable"; } catch { /* location may be unavailable */ }
+
+  console.warn("[SATYAM_AUTH_FETCH_DIAGNOSTIC]", {
+    errorName,
+    errorMessage,
+    durationMs: Math.max(0, Math.round(endedAt - startedAt)),
+    origin,
+    apiHost: getSafeApiHost()
+  });
+}
+
 async function authRequest(path, body, token) {
   if (!API_BASE) throw new Error("Backend URL is not configured. Set VITE_API_BASE_URL.");
   let response;
+  const startedAt = globalThis.performance?.now?.() ?? Date.now();
   try {
     response = await fetch(API_BASE + path, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...(token ? { Authorization: "Bearer " + token } : {}) },
       body: JSON.stringify(body)
     });
-  } catch {
+  } catch (error) {
+    logFetchDiagnostic(error, startedAt);
     throw new Error("Could not reach the sign-in service. Check your connection and try again.");
   }
   let payload = {};
