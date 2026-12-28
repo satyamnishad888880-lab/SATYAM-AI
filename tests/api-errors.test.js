@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import {
   errorFromResponse,
+  isProviderKeyAuthError,
   normalizeErrorResponseBody,
 } from "../src/lib/errors.js";
 
@@ -24,6 +25,8 @@ test("401 provider-key error stays distinct from OTP session expiry", () => {
   });
   const providerError = errorFromResponse(401, providerBody);
   assert.equal(providerError.code, "PROVIDER_KEY_INVALID");
+  assert.equal(isProviderKeyAuthError(401, providerBody), true);
+  assert.equal(isProviderKeyAuthError(401, normalizeErrorResponseBody({ detail: "Invalid or expired access token" })), false);
   assert.match(providerError.message, /Gemini API key invalid/);
   assert.doesNotMatch(providerError.message, /session expired/i);
 
