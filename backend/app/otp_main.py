@@ -177,10 +177,13 @@ async def chat_stream(
         if status in (401, 403):
             raise HTTPException(
                 status_code=401,
-                detail=(
-                    "Gemini API key invalid or unauthorized. Check your key "
-                    "in Settings and try again."
-                ),
+                detail={
+                    "code": "PROVIDER_KEY_INVALID",
+                    "message": (
+                        "Gemini API key invalid or unauthorized. Check your key "
+                        "in Settings and try again."
+                    ),
+                },
             )
 
         if status == 429:
