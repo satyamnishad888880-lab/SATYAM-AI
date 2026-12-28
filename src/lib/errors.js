@@ -19,6 +19,21 @@ export function toApiError(error) {
   return new ApiError(error?.message || "Something went wrong. Please try again.", { code: "NETWORK", retryable: true });
 }
 
+export function normalizeErrorResponseBody(body = {}) {
+  const detail = body?.detail;
+  if (detail && typeof detail === "object" && !Array.isArray(detail)) {
+    return { ...body, ...detail };
+  }
+  if (typeof detail === "string" && !body.message) {
+    return { ...body, message: detail };
+  }
+  return body;
+}
+
+export function isProviderKeyAuthError(status, body = {}) {
+  return status === 401 && body.code === "PROVIDER_KEY_INVALID";
+}
+
 export function errorFromResponse(status, body = {}) {
   const code = body.code || (status === 401 ? "UNAUTHORIZED" : status === 403 ? "FORBIDDEN" : status === 429 ? "RATE_LIMITED" : status >= 500 ? "SERVER_ERROR" : "REQUEST_FAILED");
   const defaults = {

@@ -96,8 +96,8 @@ async def chat_stream(
     api_key = provider_key.strip() if provider_key and provider_key.strip() else os.environ.get("LLM_API_KEY", "").strip()
     if not api_key:
         raise HTTPException(
-            status_code=503,
-            detail="Add your provider API key in Settings to start chatting.",
+            status_code=400,
+            detail="Add your Gemini API key in Settings to start chatting.",
         )
 
     base_url = os.environ.get("LLM_BASE_URL", "https://api.openai.com/v1").rstrip("/")
@@ -156,14 +156,64 @@ async def chat_stream(
     )
     try:
         upstream = await client.send(request, stream=True)
+    except httpx.TimeoutException as exc:
+        await client.aclose()
+        raise HTTPException(
+            status_code=503,
+            detail="Gemini took too long to respond. Please try again.",
+        ) from exc
     except httpx.RequestError as exc:
         await client.aclose()
-        raise HTTPException(status_code=503, detail="AI provider is temporarily unavailable") from exc
+        raise HTTPException(
+            status_code=503,
+            detail="Could not connect to Gemini. Check your connection and try again.",
+        ) from exc
 
     if upstream.is_error:
+        status = upstream.status_code
         await upstream.aclose()
         await client.aclose()
-        raise HTTPException(status_code=502, detail="AI provider rejected the chat request")
+
+        if status in (401, 403):
+            raise HTTPException(
+                status_code=401,
+                detail={
+                    "code": "PROVIDER_KEY_INVALID",
+                    "message": (
+                        "Gemini API key invalid or unauthorized. Check your key "
+                        "in Settings and try again."
+                    ),
+                },
+            )
+
+        if status == 429:
+            raise HTTPException(
+                status_code=429,
+                detail=(
+                    "Gemini is temporarily rate-limiting this key or its quota "
+                    "is exhausted. Please wait and check your Google AI quota."
+                ),
+            )
+
+        if status == 400:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    "Gemini could not accept this request. Check the selected "
+                    "model and message, then try again."
+                ),
+            )
+
+        if status >= 500:
+            raise HTTPException(
+                status_code=503,
+                detail="Gemini is temporarily unavailable. Please try again shortly.",
+            )
+
+        raise HTTPException(
+            status_code=502,
+            detail="Gemini could not process the request. Please check your settings and try again.",
+        )
 
     async def events():
         try:

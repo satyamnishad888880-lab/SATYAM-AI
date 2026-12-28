@@ -4,6 +4,10 @@ on:
   push:
     branches:
       - staging/otp-credential-bootstrap
+      - fix/staging-otp-byok-errors
+  pull_request:
+    branches:
+      - staging/otp-credential-bootstrap
 
 permissions:
   contents: read
@@ -27,3 +31,18 @@ jobs:
       - name: Run backend tests
         working-directory: backend
         run: python -m pytest -q
+
+  frontend-tests:
+    name: Frontend error tests and build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install frontend dependencies
+        run: npm install
+      - name: Run frontend error tests
+        run: npm run test:frontend
+      - name: Build frontend
+        run: npm run build

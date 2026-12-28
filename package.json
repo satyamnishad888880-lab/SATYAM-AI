@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
     "check:android-env": "node scripts/check-android-env.mjs",
-    "build:android": "npm run check:android-env && npm run build && npx cap sync android"
+    "build:android": "npm run check:android-env && npm run build && npx cap sync android",
+    "test:frontend": "node --test"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",
