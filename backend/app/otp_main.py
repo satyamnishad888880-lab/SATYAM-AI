@@ -78,7 +78,7 @@ def require_otp_user(
 
 
 def sse(event: str, payload: dict):
-    return f"event: {event}\\ndata: {json.dumps(payload, ensure_ascii=False)}\\n\\n"
+    return f"event: {event}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
 
 
 @app.post("/api/v1/chat/stream")
@@ -151,7 +151,7 @@ async def chat_stream(
                 except (ValueError, KeyError, IndexError, TypeError):
                     continue
             yield sse("done", {"type": "done"})
-            yield "data: [DONE]\\n\\n"
+            yield "data: [DONE]\n\n"
         except Exception:
             yield sse("error", {"type": "error", "message": "Generation failed. Please try again."})
         finally:
