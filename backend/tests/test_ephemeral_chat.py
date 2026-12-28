@@ -8,7 +8,6 @@ def test_chat_stream_is_authenticated_and_ephemeral(monkeypatch):
  monkeypatch.setenv("SUPABASE_URL","https://example.supabase.co")
  monkeypatch.setenv("SUPABASE_ANON_KEY","test-anon-key")
  monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY","test-service-role-key")
- monkeypatch.setenv("LLM_API_KEY","test-llm-key")
  from app.core.config import settings
  settings.cache_clear()
  main=importlib.import_module("app.main")
@@ -23,20 +22,22 @@ def test_chat_stream_is_authenticated_and_ephemeral(monkeypatch):
  png_size=len(base64.b64decode(png_b64))
  try:
   payload={"conversation_id":str(uuid4()),"message":"ephemeral hello","attachments":[],"response_style":"concise"}
-  response=client.post("/api/v1/chat/stream",json=payload)
-  assert response.status_code==200 and "echo: ephemeral hello [concise]" in response.text and "[DONE]" in response.text
-  assert received[-1]=={"key":None,"attachments":[]}
+  missing_key=client.post("/api/v1/chat/stream",json=payload)
+  assert missing_key.status_code==503
   byok=client.post("/api/v1/chat/stream",json=payload,headers={"X-Satyam-Provider-Key":"test-byok-secret"})
+  assert byok.status_code==200 and "echo: ephemeral hello [concise]" in byok.text and "[DONE]" in byok.text
+  assert received[-1]=={"key":"test-byok-secret","attachments":[]}
+  byok_image_headers={"X-Satyam-Provider-Key":"test-byok-secret"}
   assert byok.status_code==200 and received[-1]["key"]=="test-byok-secret"
   assert "test-byok-secret" not in byok.text and b"test-byok-secret" not in byok.request.content
   photo={**payload,"message":"What is in this photo?","attachments":[{"name":"tiny.png","mime_type":"image/png","size":png_size,"content_base64":png_b64}]}
-  image_response=client.post("/api/v1/chat/stream",json=photo)
+  image_response=client.post("/api/v1/chat/stream",json=photo,headers=byok_image_headers)
   assert image_response.status_code==200 and received[-1]["attachments"][0].mime_type=="image/png"
-  assert client.post("/api/v1/chat/stream",json={**photo,"message":""}).status_code==200
+  assert client.post("/api/v1/chat/stream",json={**photo,"message":""},headers=byok_image_headers).status_code==200
   wrong_mime={**photo,"attachments":[{**photo["attachments"][0],"mime_type":"image/jpeg"}]}
-  assert client.post("/api/v1/chat/stream",json=wrong_mime).status_code==422
+  assert client.post("/api/v1/chat/stream",json=wrong_mime,headers=byok_image_headers).status_code==422
   too_large={**photo,"attachments":[{**photo["attachments"][0],"size":5*1024*1024+1}]}
-  assert client.post("/api/v1/chat/stream",json=too_large).status_code==422
+  assert client.post("/api/v1/chat/stream",json=too_large,headers=byok_image_headers).status_code==422
   source=inspect.getsource(main.chat_stream)
   assert "ChatService" not in source and ".table(" not in source and ".rpc(" not in source
  finally:
