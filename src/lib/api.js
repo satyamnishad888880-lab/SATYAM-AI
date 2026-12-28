@@ -1,4 +1,4 @@
-import { errorFromResponse, normalizeErrorResponseBody, toApiError } from "./errors.js";
+import { errorFromResponse, isProviderKeyAuthError, normalizeErrorResponseBody, toApiError } from "./errors.js";
 import { recordSafeFailure } from "./startupDiagnostics.js";
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
@@ -42,7 +42,7 @@ async function authorizedStreamRequest({ url, body, signal, apiKey }) {
     // 401 is explicitly tagged by the backend and must remain a BYOK error.
     if (
       response.status === 401 &&
-      errorBody.code !== "PROVIDER_KEY_INVALID" &&
+      !isProviderKeyAuthError(response.status, errorBody) &&
       !signal?.aborted &&
       typeof adapter.refreshAccessToken === "function"
     ) {
@@ -58,7 +58,7 @@ async function authorizedStreamRequest({ url, body, signal, apiKey }) {
     }
 
     if (!response.ok) recordSafeFailure({ type: "http.failure", check: "chat.api", statusCode: response.status });
-    if (response.status === 401 && errorBody.code !== "PROVIDER_KEY_INVALID") {
+    if (response.status === 401 && !isProviderKeyAuthError(response.status, errorBody)) {
       throw errorFromResponse(401, {
         code: "UNAUTHORIZED",
         message: "Your session expired. Please sign in again."
