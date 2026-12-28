@@ -56,7 +56,7 @@ def build_chat_payload(message, response_style, attachments, model, max_output_t
             {
                 "role": "system",
                 "content": SYSTEM_PROMPT
-                + "\\n\\nOptional response-style preference (user-selected): "
+                + "\n\nOptional response-style preference (user-selected): "
                 + STYLE_GUIDANCE.get(response_style, STYLE_GUIDANCE["adaptive"]),
             },
             {"role": "user", "content": parts if attachments else message},
