@@ -4,6 +4,10 @@ on:
   push:
     branches:
       - staging/otp-credential-bootstrap
+      - fix/staging-otp-byok-errors
+  pull_request:
+    branches:
+      - staging/otp-credential-bootstrap
 
 permissions:
   contents: read
