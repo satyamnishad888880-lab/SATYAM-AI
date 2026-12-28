@@ -14,6 +14,8 @@ jobs:
     name: Build and upload debug APK
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      VITE_API_BASE_URL: https://otp-api-staging.up.railway.app
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -24,15 +26,13 @@ jobs:
           distribution: temurin
           java-version: "17"
       - name: Validate required frontend environment
-        env:
-          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL || vars.VITE_API_BASE_URL }}
         run: npm run check:android-env
       - name: Install dependencies
         run: npm install
       - name: Build web assets
-        env:
-          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL || vars.VITE_API_BASE_URL }}
         run: npm run build
+      - name: Verify API endpoint baked into Android bundle
+        run: node scripts/verify-android-api-bundle.mjs
       - name: Generate and sync Capacitor Android project
         run: |
           npx cap add android
