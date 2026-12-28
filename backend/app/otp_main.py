@@ -5,7 +5,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from app.otp_schemas import SendOtpRequest, VerifyOtpRequest
 from app.schemas import ChatRequest
 from app.core.otp_auth import send_login_otp, verify_login_otp, verify_session_token
-from app.provider import build_chat_payload
+from app.prompts import SYSTEM_PROMPT
 import httpx
 import json
 import os
@@ -107,13 +107,42 @@ async def chat_stream(
     except ValueError:
         max_tokens = 2048
     max_tokens = max(256, min(max_tokens, 8192))
-    payload = build_chat_payload(
-        body.message,
-        body.response_style,
-        body.attachments,
-        model,
-        max_tokens,
-    )
+    style_guidance = {
+        "adaptive": "Use a clear, smart, adaptable default style.",
+        "concise": "Prefer short, simple explanations and define jargon briefly.",
+        "detailed": "Give fuller explanations with useful steps and examples.",
+        "technical": "Use precise technical language and relevant implementation detail.",
+        "focused": "Be clear, calm, direct and task-focused.",
+        "playful": "Use witty, upbeat, playful banter where it fits.",
+        "flirty": "Use light, respectful, non-explicit banter only when invited or reciprocated.",
+    }
+    user_parts = []
+    if body.message:
+        user_parts.append({"type": "text", "text": body.message})
+    for item in body.attachments:
+        user_parts.append({
+            "type": "image_url",
+            "image_url": {
+                "url": f"data:{item.mime_type};base64,{item.content_base64}",
+                "detail": "auto",
+            },
+        })
+    user_content = user_parts if body.attachments else body.message
+    if not user_parts:
+        user_content = "Please inspect the attached image."
+    payload = {
+        "model": model,
+        "stream": True,
+        "max_tokens": max_tokens,
+        "messages": [
+            {
+                "role": "system",
+                "content": SYSTEM_PROMPT + "\\n\\nOptional response-style preference (user-selected): "
+                + style_guidance.get(body.response_style, style_guidance["adaptive"]),
+            },
+            {"role": "user", "content": user_content},
+        ],
+    }
 
     client = httpx.AsyncClient(
         timeout=httpx.Timeout(90, connect=10, read=90),
