@@ -116,6 +116,10 @@ def send_login_otp(email: str) -> dict:
                 (challenge_id, user["id"] if user else None, normalized, purpose, digest),
             )
 
+    # Correlation ID is generated locally for this provider attempt; it is
+    # safe to log and does not expose the email, OTP, or challenge identifier.
+    request_id = str(uuid4())
+
     # Provider failure is generic. Lock the challenge and do not refund quota.
     try:
         response = httpx.post(
@@ -129,10 +133,36 @@ def send_login_otp(email: str) -> dict:
             },
             timeout=15.0,
         )
+        status_code = response.status_code
+        resend_id = None
+        try:
+            provider_payload = response.json()
+            if isinstance(provider_payload, dict):
+                candidate_id = provider_payload.get("id")
+                if isinstance(candidate_id, str):
+                    resend_id = candidate_id
+        except ValueError:
+            # A non-JSON provider response is not needed for safe diagnostics.
+            pass
         delivery_failed = response.is_error
-    except httpx.HTTPError:
+        logger.info(
+            "otp_send_provider_result request_id=%s status_code=%s resend_id=%s delivery_failed=%s",
+            request_id,
+            status_code,
+            resend_id,
+            delivery_failed,
+        )
+    except httpx.HTTPError as exc:
         # A timeout may have an ambiguous provider outcome; invalidate the
         # challenge rather than leave a possibly delivered code usable.
+        status_code = getattr(getattr(exc, "response", None), "status_code", None)
+        logger.warning(
+            "otp_send_provider_error request_id=%s status_code=%s resend_id=%s error_type=%s",
+            request_id,
+            status_code,
+            None,
+            type(exc).__name__,
+        )
         delivery_failed = True
 
     if delivery_failed:
