@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(26);
+select plan(27);
 
 -- Isolated IDs; the existing auth.users AFTER INSERT triggers are intentionally
 -- allowed to run. The enclosing transaction rolls all test users/data back.
@@ -18,6 +18,13 @@ where user_id = 'a1000000-0000-4000-8000-000000000003';
 delete from public.player_preferences
 where user_id = 'a1000000-0000-4000-8000-000000000003';
 
+-- Inventory has no auth.users seed trigger in the audited project, so seed
+-- one row for A and B as the migration/test owner before impersonating clients.
+insert into public.player_inventory (user_id, item_id, item_name, quantity)
+values
+  ('a1000000-0000-4000-8000-000000000001', 'test_item_a', 'Test Item A', 1),
+  ('a1000000-0000-4000-8000-000000000002', 'test_item_b', 'Test Item B', 1);
+
 -- User A: own-row SELECT succeeds across all six tables.
 set local role authenticated;
 set local "request.jwt.claim.sub" = 'a1000000-0000-4000-8000-000000000001';
@@ -28,7 +35,7 @@ select is((select count(*) from public.player_preferences where user_id = auth.u
 select is((select count(*) from public.player_houses where user_id = auth.uid()), 1::bigint, 'A reads own house');
 select is((select count(*) from public.player_progress where user_id = auth.uid()), 1::bigint, 'A reads own progress');
 select is((select count(*) from public.player_currencies where user_id = auth.uid()), 1::bigint, 'A reads own currencies');
-select is((select count(*) from public.player_inventory where user_id = auth.uid()), 0::bigint, 'A reads only own inventory rows (empty is valid)');
+select is((select count(*) from public.player_inventory where user_id = auth.uid()), 1::bigint, 'A reads own inventory row');
 
 -- Cross-user reads return no rows.
 select is((select count(*) from public.player_profiles where user_id = 'a1000000-0000-4000-8000-000000000002'), 0::bigint, 'A cannot read B profile');
