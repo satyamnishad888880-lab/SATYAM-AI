@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Eye, EyeOff, KeyRound, ShieldCheck, Trash2, AudioLines, SlidersHorizontal, History, Sun, Moon, Monitor, Smartphone, Globe2, Volume2, FileText, FileSpreadsheet, Presentation, FileType, Sparkles, UserRound, Languages } from "lucide-react";
+import { Eye, EyeOff, KeyRound, ShieldCheck, Trash2, AudioLines, SlidersHorizontal, History, Sun, Moon, Monitor, Smartphone, Globe2, Volume2, FileText, FileSpreadsheet, Presentation, FileType, Sparkles, UserRound, Languages, LogOut } from "lucide-react";
 import { VOICE_PROFILES, speakText } from "../lib/voice.js";
 import { BUILT_IN_SKILLS } from "../lib/skills.js";
 import { translate as t } from "../lib/i18n.js";
@@ -11,9 +11,11 @@ const VIBE_OPTIONS = [
 ];
 const LANGUAGES = [["en","English"],["hi","हिन्दी"],["gu","ગુજરાતી"],["bn","বাংলা"]];
 
-export default function Settings({ user, byokKey, setByokKey, responseStyle, setResponseStyle, voiceProfile, setVoiceProfile, theme, setTheme, textScale, setTextScale, haptics, setHaptics, appLanguage, setAppLanguage, onUseSkill, onHaptic }) {
+export default function Settings({ user, byokKey, setByokKey, responseStyle, setResponseStyle, voiceProfile, setVoiceProfile, theme, setTheme, textScale, setTextScale, haptics, setHaptics, appLanguage, setAppLanguage, onUseSkill, onHaptic, onLogout }) {
   const [revealed, setRevealed] = useState(false);
   const [draft, setDraft] = useState(byokKey || "");
+  const [logoutBusy, setLogoutBusy] = useState(false);
+  const [logoutError, setLogoutError] = useState("");
   useEffect(() => setDraft(byokKey || ""), [byokKey]);
   const save = () => { const value = draft.trim(); if (value) setByokKey(value); setRevealed(false); onHaptic?.(); };
   const clear = () => { setByokKey(""); setDraft(""); setRevealed(false); onHaptic?.(); };
@@ -22,18 +24,25 @@ export default function Settings({ user, byokKey, setByokKey, responseStyle, set
     if (!ok) window.alert(t(appLanguage,"voiceUnavailable"));
     onHaptic?.();
   };
+  const logout = async () => {
+    if (!onLogout || logoutBusy) return;
+    setLogoutBusy(true); setLogoutError("");
+    try { await onLogout(); } catch (error) { setLogoutError(error?.message || "Could not sign out. Please try again."); }
+    finally { setLogoutBusy(false); }
+  };
   return <section className="settings-page settings-v2">
     <div className="settings-account">
       <div className="settings-account-avatar"><UserRound size={25}/></div>
       <div className="settings-account-copy"><div className="eyebrow">{t(appLanguage,"account")}</div><h1>{t(appLanguage,"settingsTitle")}</h1><p>{user?.email || t(appLanguage,"signedWorkspace")} · SATYAM AI workspace</p></div>
-      <span className="settings-account-lock"><ShieldCheck size={15}/> {t(appLanguage,"secure")}</span>
+      <button className="secondary-btn settings-logout" onClick={logout} disabled={logoutBusy}><LogOut size={14}/>{logoutBusy ? "Signing out…" : "Sign out"}</button>
     </div>
+    {logoutError && <div className="auth-alert" role="alert">{logoutError}</div>}
 
     <div className="settings-section-title"><div><div className="eyebrow">{t(appLanguage,"display")}</div><h2>{t(appLanguage,"appearance")}</h2></div><span className="settings-section-icon"><Sun size={18}/></span></div>
     <div className="settings-card">
       <p className="settings-description">{t(appLanguage,"appearanceDesc")}</p>
       <div className="settings-choice-grid">
-        {[["system",t(appLanguage,"system"),Monitor],["dark",t(appLanguage,"dark"),Moon],["light",t(appLanguage,"light"),Sun]].map(([value,label,Icon])=><button key={value} className={theme===value?"settings-choice selected":"settings-choice"} onClick={()=>{setTheme(value);onHaptic?.();}}><Icon size={18}/><span>{label}</span></button>)}
+        {[[ "system",t(appLanguage,"system"),Monitor],["dark",t(appLanguage,"dark"),Moon],["light",t(appLanguage,"light"),Sun]].map(([value,label,Icon])=><button key={value} className={theme===value?"settings-choice selected":"settings-choice"} onClick={()=>{setTheme(value);onHaptic?.();}}><Icon size={18}/><span>{label}</span></button>)}
       </div>
       <div className="settings-preview-row"><div><b>{t(appLanguage,"textScale")}</b><small>{t(appLanguage,"textScaleDesc")}</small></div><strong style={{fontSize:`${14*textScale}px`}}>Aa</strong></div>
       <input className="settings-range" type="range" min="0.9" max="1.2" step="0.05" value={textScale} onChange={event=>setTextScale(Number(event.target.value))} aria-label={t(appLanguage,"textScale")}/>
