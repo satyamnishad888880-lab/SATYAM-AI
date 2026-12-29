@@ -2,12 +2,10 @@ import { useEffect, useState } from "react";
 import { Mail, LockKeyhole, ShieldCheck, Sparkles, ArrowLeft, Eye, EyeOff } from "lucide-react";
 import { satyamAuth } from "../lib/auth.js";
 import { SATYAM_IDENTITY } from "../lib/personality.js";
-import { translate as t } from "../lib/i18n.js";
 
 const MIN_PASSWORD_LENGTH = 8;
 
 export default function AuthGate({ recoveryMode = false }) {
-  const language = (() => { try { return window.localStorage.getItem("satyam-ai-language") || "en"; } catch { return "en"; } })();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -84,8 +82,10 @@ export default function AuthGate({ recoveryMode = false }) {
     {!satyamAuth.isConfigured && <div className="auth-alert">Supabase Auth is not configured. Add the project URL and publishable key to the frontend environment.</div>}
 
     <form onSubmit={submit} className="auth-form">
-      <label htmlFor="auth-email">EMAIL ADDRESS</label>
-      <div className="auth-input-wrap"><Mail size={17}/><input id="auth-email" type="email" autoComplete="email" inputMode="email" placeholder="you@example.com" value={email} onChange={event=>setEmail(event.target.value)} required disabled={busy || mode === "recovery"}/></div>
+      {mode !== "recovery" && <>
+        <label htmlFor="auth-email">EMAIL ADDRESS</label>
+        <div className="auth-input-wrap"><Mail size={17}/><input id="auth-email" type="email" autoComplete="email" inputMode="email" placeholder="you@example.com" value={email} onChange={event=>setEmail(event.target.value)} required disabled={busy}/></div>
+      </>}
 
       {mode !== "forgot" && <>
         <label htmlFor="auth-password">{mode === "recovery" ? "NEW PASSWORD" : "PASSWORD"}</label>
