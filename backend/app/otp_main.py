@@ -9,6 +9,9 @@ from app.prompts import SYSTEM_PROMPT
 import httpx
 import json
 import os
+import logging
+
+logger = logging.getLogger(__name__)
 
 app = FastAPI(title="SATYAM AI OTP Staging", docs_url=None, redoc_url=None)
 bearer = HTTPBearer(auto_error=False)
@@ -59,6 +62,11 @@ def verify_otp(body: VerifyOtpRequest):
     except ValueError as exc:
         raise HTTPException(status_code=401, detail="Invalid or expired sign-in code") from exc
     except Exception as exc:
+        logger.error(
+            "otp_verify_unhandled error_type=%s sqlstate=%s",
+            type(exc).__name__,
+            getattr(exc, "sqlstate", None),
+        )
         raise HTTPException(status_code=503, detail="Email sign-in is temporarily unavailable") from exc
 
 
