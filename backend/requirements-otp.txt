@@ -1,0 +1,1 @@
+fastapi==0.128.0\nuvicorn[standard]==0.40.0\npsycopg[binary]==3.2.3\nemail-validator==2.2.0\npydantic==2.12.5\nhttpx==0.28.1\n
