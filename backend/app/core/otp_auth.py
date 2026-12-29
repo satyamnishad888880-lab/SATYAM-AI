@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import secrets
 import logging
+import hashlib
 from uuid import UUID, uuid4
 from datetime import datetime, timedelta, timezone
 from email_validator import validate_email, EmailNotValidError
@@ -16,6 +17,12 @@ from types import SimpleNamespace
 from app.core.otp_crypto import issue_session_token, otp_hmac, verify_otp_hmac, hash_session_token
 
 logger = logging.getLogger(__name__)
+
+
+def _log_verify_diagnostic(cfg, branch: str, challenge_id) -> None:
+    if cfg.railway_environment_name == "staging":
+        challenge_ref = hashlib.sha256(str(challenge_id).encode("utf-8")).hexdigest()[:12]
+        logger.warning("otp_verify_diag branch=%s challenge_ref=%s", branch, challenge_ref)
 
 
 GENERIC_SEND_RESPONSE = {
@@ -196,10 +203,12 @@ def send_login_otp(email: str) -> dict:
 def verify_login_otp(challenge_id: str, code: str) -> dict:
     cfg = _config()
     if len(code) != 6 or not code.isascii() or not code.isdigit():
+        _log_verify_diagnostic(cfg, "guard_code", challenge_id)
         raise ValueError("Invalid or expired sign-in code")
     try:
         challenge_uuid = UUID(challenge_id)
     except (ValueError, TypeError, AttributeError):
+        _log_verify_diagnostic(cfg, "guard_uuid", challenge_id)
         raise ValueError("Invalid or expired sign-in code")
 
     issued = issue_session_token()
@@ -222,18 +231,23 @@ def verify_login_otp(challenge_id: str, code: str) -> dict:
             challenge = cur.fetchone()
             if not challenge:
                 logger.warning("otp_verify_failure: row_missing")
+                _log_verify_diagnostic(cfg, "row_missing", challenge_uuid)
                 raise ValueError("Invalid or expired sign-in code")
             if challenge["consumed_at"] is not None:
                 logger.warning("otp_verify_failure: consumed")
+                _log_verify_diagnostic(cfg, "consumed", challenge_uuid)
                 raise ValueError("Invalid or expired sign-in code")
             if challenge["attempt_count"] >= challenge["max_attempts"]:
                 logger.warning("otp_verify_failure: attempts_exhausted")
+                _log_verify_diagnostic(cfg, "attempts_exhausted", challenge_uuid)
                 raise ValueError("Invalid or expired sign-in code")
             if challenge["locked_at"] is not None:
                 logger.warning("otp_verify_failure: locked_at_set")
+                _log_verify_diagnostic(cfg, "locked_at_set", challenge_uuid)
                 raise ValueError("Invalid or expired sign-in code")
             if challenge["expires_at"] <= datetime.now(timezone.utc):
                 logger.warning("otp_verify_failure: expired")
+                _log_verify_diagnostic(cfg, "expired", challenge_uuid)
                 raise ValueError("Invalid or expired sign-in code")
 
             if not verify_otp_hmac(code, challenge["otp_hash"], pepper):
@@ -250,6 +264,7 @@ def verify_login_otp(challenge_id: str, code: str) -> dict:
                 )
                 conn.commit()
                 logger.warning("otp_verify_failure: hmac_mismatch")
+                _log_verify_diagnostic(cfg, "hmac_mismatch", challenge_uuid)
                 raise ValueError("Invalid or expired sign-in code")
 
             _lock_email(cur, challenge["email_normalized"])
@@ -263,6 +278,7 @@ def verify_login_otp(challenge_id: str, code: str) -> dict:
                 existing = cur.fetchone()
                 if existing:
                     if existing["status"] != "active":
+                        _log_verify_diagnostic(cfg, "user_inactive", challenge_uuid)
                         raise ValueError("Invalid or expired sign-in code")
                     user_id = existing["id"]
                 else:
@@ -286,9 +302,11 @@ def verify_login_otp(challenge_id: str, code: str) -> dict:
                 )
                 active_user = cur.fetchone()
                 if not active_user:
+                    _log_verify_diagnostic(cfg, "user_missing", challenge_uuid)
                     raise ValueError("Invalid or expired sign-in code")
                 user_id = active_user["id"]
             else:
+                _log_verify_diagnostic(cfg, "purpose_mismatch", challenge_uuid)
                 raise ValueError("Invalid or expired sign-in code")
 
             cur.execute(
@@ -298,6 +316,7 @@ def verify_login_otp(challenge_id: str, code: str) -> dict:
                 (challenge_uuid,),
             )
             if cur.rowcount != 1:
+                _log_verify_diagnostic(cfg, "consume_rowcount", challenge_uuid)
                 raise ValueError("Invalid or expired sign-in code")
 
             cur.execute(
