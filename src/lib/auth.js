@@ -66,10 +66,13 @@ async function updatePassword(password) {
   const client = requireClient();
   const { data, error } = await client.auth.updateUser({ password });
   throwAuthError(error);
-  // Revoke the current session after recovery so the user signs in again
-  // with the newly selected password.
+  // Revoke other sessions where possible; always clear this device's session
+  // so the next sign-in proves possession of the new password.
   const { error: signOutError } = await client.auth.signOut();
-  throwAuthError(signOutError);
+  if (signOutError) {
+    const { error: localSignOutError } = await client.auth.signOut({ scope: "local" });
+    throwAuthError(localSignOutError);
+  }
   return data;
 }
 
