@@ -62,10 +62,14 @@ def verify_otp(body: VerifyOtpRequest):
     except ValueError as exc:
         raise HTTPException(status_code=401, detail="Invalid or expired sign-in code") from exc
     except Exception as exc:
+        diag = getattr(exc, "diag", None)
         logger.error(
-            "otp_verify_unhandled error_type=%s sqlstate=%s",
+            "otp_verify_unhandled error_type=%s sqlstate=%s constraint=%s table=%s column=%s",
             type(exc).__name__,
             getattr(exc, "sqlstate", None),
+            getattr(diag, "constraint_name", None),
+            getattr(diag, "table_name", None),
+            getattr(diag, "column_name", None),
         )
         raise HTTPException(status_code=503, detail="Email sign-in is temporarily unavailable") from exc
 
