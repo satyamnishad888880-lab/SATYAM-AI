@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Mail, ArrowLeft, ShieldCheck, Sparkles } from "lucide-react";
 import { satyamAuth } from "../lib/auth.js";
 import { SATYAM_IDENTITY } from "../lib/personality.js";
@@ -13,6 +13,7 @@ export default function AuthGate() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const verifyInFlightRef = useRef(false);
 
   const sendCode = async (event) => {
     event.preventDefault();
@@ -29,13 +30,18 @@ export default function AuthGate() {
 
   const verifyCode = async (event) => {
     event.preventDefault();
+    if (verifyInFlightRef.current) return;
+    verifyInFlightRef.current = true;
     setBusy(true); setError(""); setNotice("");
     try {
       await satyamAuth.verifyOtp(challengeId, code.trim());
       // satyamAuth emits the authenticated session; App.jsx opens the dashboard.
     } catch (caught) {
       setError(caught.message || t(language, "verifyError"));
-    } finally { setBusy(false); }
+    } finally {
+      verifyInFlightRef.current = false;
+      setBusy(false);
+    }
   };
 
   return <main className="auth-screen"><div className="auth-card">
