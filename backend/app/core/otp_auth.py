@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import secrets
+import logging
 from uuid import UUID, uuid4
 from datetime import datetime, timedelta, timezone
 from email_validator import validate_email, EmailNotValidError
@@ -13,6 +14,9 @@ import os
 import base64
 from types import SimpleNamespace
 from app.core.otp_crypto import issue_session_token, otp_hmac, verify_otp_hmac, hash_session_token
+
+logger = logging.getLogger(__name__)
+
 
 GENERIC_SEND_RESPONSE = {
     "message": "If the address is eligible, a sign-in code has been sent.",
@@ -170,12 +174,16 @@ def verify_login_otp(challenge_id: str, code: str) -> dict:
             )
             challenge = cur.fetchone()
             if not challenge:
+                logger.warning("otp_verify_failure: row_missing")
                 raise ValueError("Invalid or expired sign-in code")
             if challenge["consumed_at"] is not None:
+                logger.warning("otp_verify_failure: consumed")
                 raise ValueError("Invalid or expired sign-in code")
             if challenge["locked_at"] is not None or challenge["attempt_count"] >= challenge["max_attempts"]:
+                logger.warning("otp_verify_failure: locked")
                 raise ValueError("Invalid or expired sign-in code")
             if challenge["expires_at"] <= datetime.now(timezone.utc):
+                logger.warning("otp_verify_failure: expired")
                 raise ValueError("Invalid or expired sign-in code")
 
             if not verify_otp_hmac(code, challenge["otp_hash"], pepper):
@@ -191,6 +199,7 @@ def verify_login_otp(challenge_id: str, code: str) -> dict:
                     (challenge_uuid,),
                 )
                 conn.commit()
+                logger.warning("otp_verify_failure: hmac_mismatch")
                 raise ValueError("Invalid or expired sign-in code")
 
             _lock_email(cur, challenge["email_normalized"])
