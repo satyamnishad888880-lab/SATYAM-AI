@@ -79,6 +79,10 @@ def _lock_email(cur, normalized: str) -> None:
 
 
 def send_login_otp(email: str) -> dict:
+    logger.warning(
+        "send_login_otp_entered code_filename=%s",
+        send_login_otp.__code__.co_filename,
+    )
     cfg = _config()
     normalized = normalize_email(email)
     code = f"{secrets.randbelow(1_000_000):06d}"
