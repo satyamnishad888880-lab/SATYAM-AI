@@ -295,16 +295,50 @@ def verify_login_otp(challenge_id: str, code: str) -> dict:
                     user_id = created["id"]
             elif challenge["purpose"] == "login" and challenge["user_id"]:
                 cur.execute(
-                    """select id from satyam_private.users
-                        where id=%s and status='active'
+                    """select id, status from satyam_private.users
+                        where id=%s
                         for update""",
                     (challenge["user_id"],),
                 )
-                active_user = cur.fetchone()
-                if not active_user:
+                login_user = cur.fetchone()
+                if login_user and login_user["status"] == "active":
+                    user_id = login_user["id"]
+                elif login_user:
+                    _log_verify_diagnostic(cfg, "user_inactive", challenge_uuid)
+                    raise ValueError("Invalid or expired sign-in code")
+                elif cfg.railway_environment_name == "staging":
+                    # A staging login challenge can outlive a deleted/replaced
+                    # bootstrap user row. Reconcile by the verified challenge
+                    # email under the same advisory lock; never revive inactive
+                    # accounts, and never auto-provision outside staging.
+                    cur.execute(
+                        """select id, status from satyam_private.users
+                            where email_normalized=%s
+                            for update""",
+                        (challenge["email_normalized"],),
+                    )
+                    email_user = cur.fetchone()
+                    if email_user and email_user["status"] == "active":
+                        user_id = email_user["id"]
+                    elif email_user:
+                        _log_verify_diagnostic(cfg, "user_inactive", challenge_uuid)
+                        raise ValueError("Invalid or expired sign-in code")
+                    else:
+                        cur.execute(
+                            """insert into satyam_private.users
+                               (email, email_verified_at, status)
+                               values (%s, clock_timestamp(), 'active')
+                               returning id""",
+                            (challenge["email_normalized"],),
+                        )
+                        bootstrapped = cur.fetchone()
+                        if not bootstrapped:
+                            raise RuntimeError("Staging user bootstrap failed")
+                        user_id = bootstrapped["id"]
+                    _log_verify_diagnostic(cfg, "user_bootstrap_recovered", challenge_uuid)
+                else:
                     _log_verify_diagnostic(cfg, "user_missing", challenge_uuid)
                     raise ValueError("Invalid or expired sign-in code")
-                user_id = active_user["id"]
             else:
                 _log_verify_diagnostic(cfg, "purpose_mismatch", challenge_uuid)
                 raise ValueError("Invalid or expired sign-in code")
