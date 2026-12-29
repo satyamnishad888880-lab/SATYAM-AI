@@ -32,6 +32,8 @@ def _config():
         resend_api_key=os.environ.get("RESEND_API_KEY"),
         resend_from_email=os.environ.get("RESEND_FROM_EMAIL"),
         session_ttl_days=int(os.environ.get("SESSION_TTL_DAYS", "30")),
+        otp_quota_bypass_emails=os.environ.get("OTP_QUOTA_BYPASS_EMAILS", ""),
+        railway_environment_name=os.environ.get("RAILWAY_ENVIRONMENT_NAME", ""),
     )
     required = {
         "DATABASE_ADMIN_URL": cfg.database_admin_url,
@@ -94,11 +96,20 @@ def send_login_otp(email: str) -> dict:
     # receive the same response to prevent account enumeration.
     with _connect() as conn:
         with conn.cursor() as cur:
-            cur.execute(
-                "select satyam_private.reserve_daily_otp_quota(%s) as allowed",
-                (normalized,),
-            )
-            quota = cur.fetchone()["allowed"]
+            bypass_emails = {
+                item.strip().lower()
+                for item in cfg.otp_quota_bypass_emails.split(",")
+                if item.strip()
+            }
+            if cfg.railway_environment_name == "staging" and normalized in bypass_emails:
+                logger.warning("otp_send_quota_bypass reason=staging_email_allowlist")
+                quota = True
+            else:
+                cur.execute(
+                    "select satyam_private.reserve_daily_otp_quota(%s) as allowed",
+                    (normalized,),
+                )
+                quota = cur.fetchone()["allowed"]
             if not quota:
                 logger.warning("otp_send_early_return reason=quota_denied")
                 return {"challenge_id": str(challenge_id), **GENERIC_SEND_RESPONSE}
