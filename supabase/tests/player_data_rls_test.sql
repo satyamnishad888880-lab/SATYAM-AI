@@ -56,6 +56,10 @@ select is_empty($$update public.player_preferences set settings = '{"hacked":tru
 select is_empty($$update public.player_houses set house_style = 'cross-user-write' where user_id = 'a1000000-0000-4000-8000-000000000002' returning user_id$$, 'A cannot update B house');
 
 -- Insert policy accepts only the caller's user_id.
+-- Switch to user C, whose trigger-seeded profile/preferences were removed
+-- above, so the own-row INSERT assertions exercise a genuinely absent row.
+set local "request.jwt.claim.sub" = 'a1000000-0000-4000-8000-000000000003';
+set local "request.jwt.claims" = '{"sub":"a1000000-0000-4000-8000-000000000003","role":"authenticated"}';
 select lives_ok($$insert into public.player_profiles (user_id, display_name) values (auth.uid(), 'RLS C')$$, 'A can insert own profile row');
 select lives_ok($$insert into public.player_preferences (user_id, settings) values (auth.uid(), '{"theme":"light"}'::jsonb)$$, 'A can insert own preferences row');
 select throws_ok($$insert into public.player_profiles (user_id, display_name) values ('a1000000-0000-4000-8000-000000000002', 'forbidden')$$, '42501', 'A cannot insert B profile');
