@@ -67,7 +67,7 @@ function Dashboard({ user }) {
       </header>
       <div className="content">
         {page==="Overview" && <Overview onNavigate={setPage} language={appLanguage}/>}
-        {page==="Chat" && <Chat byokKey={byokKey} setByokKey={setByokKey} responseStyle={responseStyle} setResponseStyle={setResponseStyle} voiceProfile={voiceProfile} initialDraft={pendingSkill} onInitialDraftConsumed={()=>setPendingSkill("")} haptics={haptics} language={appLanguage}/> }
+        {page==="Chat" && <Chat byokKey={byokKey} responseStyle={responseStyle} voiceProfile={voiceProfile} initialDraft={pendingSkill} onInitialDraftConsumed={()=>setPendingSkill("")} haptics={haptics} language={appLanguage}/> }
         {page==="Settings" && <Settings user={user} byokKey={byokKey} setByokKey={setByokKey} responseStyle={responseStyle} setResponseStyle={setResponseStyle} voiceProfile={voiceProfile} setVoiceProfile={setVoiceProfile} theme={theme} setTheme={setTheme} textScale={textScale} setTextScale={setTextScale} haptics={haptics} setHaptics={setHaptics} appLanguage={appLanguage} setAppLanguage={setAppLanguage} onUseSkill={useSkill} onHaptic={triggerHaptic}/>}
         {page==="Agents" && <section><div className="eyebrow">{t(appLanguage,"intelligenceLayer")}</div><h1>{t(appLanguage,"specialistTitle")}</h1><p className="lead">{t(appLanguage,"specialistLead")}</p><div className="agent-grid">{agents.map(agent=><AgentCard key={t(appLanguage,agent.nameKey)} agent={agent} language={appLanguage}/>)}</div></section>}
         {page==="Memory" && <MemoryPanel language={appLanguage}/>}
