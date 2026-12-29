@@ -179,11 +179,11 @@ def verify_login_otp(challenge_id: str, code: str) -> dict:
             if challenge["consumed_at"] is not None:
                 logger.warning("otp_verify_failure: consumed")
                 raise ValueError("Invalid or expired sign-in code")
-            if challenge["locked_at"] is not None:
-                logger.warning("otp_verify_failure: locked_at_set")
-                raise ValueError("Invalid or expired sign-in code")
             if challenge["attempt_count"] >= challenge["max_attempts"]:
                 logger.warning("otp_verify_failure: attempts_exhausted")
+                raise ValueError("Invalid or expired sign-in code")
+            if challenge["locked_at"] is not None:
+                logger.warning("otp_verify_failure: locked_at_set")
                 raise ValueError("Invalid or expired sign-in code")
             if challenge["expires_at"] <= datetime.now(timezone.utc):
                 logger.warning("otp_verify_failure: expired")
