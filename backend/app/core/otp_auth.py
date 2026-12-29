@@ -286,13 +286,28 @@ def verify_login_otp(challenge_id: str, code: str) -> dict:
                         """insert into satyam_private.users
                            (email, email_verified_at, status)
                            values (%s, clock_timestamp(), 'active')
+                           on conflict (email_normalized) do nothing
                            returning id""",
                         (challenge["email_normalized"],),
                     )
                     created = cur.fetchone()
-                    if not created:
-                        raise RuntimeError("User creation failed")
-                    user_id = created["id"]
+                    if created:
+                        user_id = created["id"]
+                    else:
+                        # Another transaction may have created this email
+                        # after the lookup above. Re-read under row lock and
+                        # accept only an active account.
+                        cur.execute(
+                            """select id, status from satyam_private.users
+                                where email_normalized=%s
+                                for update""",
+                            (challenge["email_normalized"],),
+                        )
+                        raced_user = cur.fetchone()
+                        if not raced_user or raced_user["status"] != "active":
+                            _log_verify_diagnostic(cfg, "user_inactive", challenge_uuid)
+                            raise ValueError("Invalid or expired sign-in code")
+                        user_id = raced_user["id"]
             elif challenge["purpose"] == "login" and challenge["user_id"]:
                 cur.execute(
                     """select id, status from satyam_private.users
@@ -328,13 +343,26 @@ def verify_login_otp(challenge_id: str, code: str) -> dict:
                             """insert into satyam_private.users
                                (email, email_verified_at, status)
                                values (%s, clock_timestamp(), 'active')
+                               on conflict (email_normalized) do nothing
                                returning id""",
                             (challenge["email_normalized"],),
                         )
                         bootstrapped = cur.fetchone()
-                        if not bootstrapped:
-                            raise RuntimeError("Staging user bootstrap failed")
-                        user_id = bootstrapped["id"]
+                        if bootstrapped:
+                            user_id = bootstrapped["id"]
+                        else:
+                            # A concurrent writer won the unique-email race.
+                            cur.execute(
+                                """select id, status from satyam_private.users
+                                    where email_normalized=%s
+                                    for update""",
+                                (challenge["email_normalized"],),
+                            )
+                            raced_user = cur.fetchone()
+                            if not raced_user or raced_user["status"] != "active":
+                                _log_verify_diagnostic(cfg, "user_inactive", challenge_uuid)
+                                raise ValueError("Invalid or expired sign-in code")
+                            user_id = raced_user["id"]
                     _log_verify_diagnostic(cfg, "user_bootstrap_recovered", challenge_uuid)
                 else:
                     _log_verify_diagnostic(cfg, "user_missing", challenge_uuid)
