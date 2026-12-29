@@ -100,7 +100,7 @@ def send_login_otp(email: str) -> dict:
             )
             quota = cur.fetchone()["allowed"]
             if not quota:
-                logger.info("otp_send_early_return reason=quota_denied")
+                logger.warning("otp_send_early_return reason=quota_denied")
                 return {"challenge_id": str(challenge_id), **GENERIC_SEND_RESPONSE}
 
             _lock_email(cur, normalized)
@@ -111,7 +111,7 @@ def send_login_otp(email: str) -> dict:
             )
             user = cur.fetchone()
             if user and user["status"] != "active":
-                logger.info("otp_send_early_return reason=inactive_user")
+                logger.warning("otp_send_early_return reason=inactive_user")
                 return {"challenge_id": str(challenge_id), **GENERIC_SEND_RESPONSE}
 
             purpose = "login" if user else "signup"
@@ -151,7 +151,7 @@ def send_login_otp(email: str) -> dict:
             # A non-JSON provider response is not needed for safe diagnostics.
             pass
         delivery_failed = response.is_error
-        logger.info(
+        logger.warning(
             "otp_send_provider_result request_id=%s status_code=%s resend_id=%s delivery_failed=%s",
             request_id,
             status_code,
