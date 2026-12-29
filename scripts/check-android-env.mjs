@@ -13,8 +13,11 @@ for (const name of ["VITE_SUPABASE_URL", "VITE_API_BASE_URL"]) {
     process.exit(1);
   }
 }
-if (!/^sb_publishable_[A-Za-z0-9_-]+$/.test(process.env.VITE_SUPABASE_PUBLISHABLE_KEY) && !/^[A-Za-z0-9_-]+$/.test(process.env.VITE_SUPABASE_PUBLISHABLE_KEY)) {
-  console.error("VITE_SUPABASE_PUBLISHABLE_KEY does not look like a publishable/anon key.");
+const key = process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+const isPublishableKey = /^sb_publishable_[A-Za-z0-9_-]+$/.test(key);
+const isLegacyAnonJwt = /^eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(key);
+if (!isPublishableKey && !isLegacyAnonJwt) {
+  console.error("VITE_SUPABASE_PUBLISHABLE_KEY does not look like a Supabase publishable/anon key.");
   process.exit(1);
 }
 console.log("Supabase password-auth Android environment configuration validated.");
