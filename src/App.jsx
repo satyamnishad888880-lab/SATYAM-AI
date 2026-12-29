@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import AuthGate from "./components/AuthGate.jsx";
 import { satyamAuth } from "./lib/auth.js";
 import { Activity, Bot, ChevronRight, CircleHelp, Code2, Cpu, Globe2, LockKeyhole, Menu, MessageSquare, Settings2, ShieldCheck, Sparkles, Wifi } from "lucide-react";
@@ -18,15 +18,20 @@ const agents = [
 
 export default function App() {
   const [authState, setAuthState] = useState({ loading: true, session: null, recovery: false });
+  const recoveryRef = useRef(false);
   useEffect(() => satyamAuth.onAuthStateChange(({ event, session }) => {
     if (event === "PASSWORD_RECOVERY") {
+      recoveryRef.current = true;
       setAuthState({ loading: false, session: null, recovery: true });
       return;
     }
+    if (event === "USER_UPDATED" && recoveryRef.current) return;
     if (event === "SIGNED_OUT") {
+      recoveryRef.current = false;
       setAuthState({ loading: false, session: null, recovery: false });
       return;
     }
+    if (event === "SIGNED_IN" || event === "INITIAL_SESSION") recoveryRef.current = false;
     setAuthState({ loading: false, session, recovery: false });
   }), []);
   if (authState.loading) return <div className="auth-loading"><span className="auth-spinner"/> {t((() => { try { return window.localStorage.getItem("satyam-ai-language") || "en"; } catch { return "en"; } })(),"authLoading")}</div>;
