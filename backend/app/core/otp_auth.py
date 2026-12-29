@@ -96,6 +96,7 @@ def send_login_otp(email: str) -> dict:
             )
             quota = cur.fetchone()["allowed"]
             if not quota:
+                logger.info("otp_send_early_return reason=quota_denied")
                 return {"challenge_id": str(challenge_id), **GENERIC_SEND_RESPONSE}
 
             _lock_email(cur, normalized)
@@ -106,6 +107,7 @@ def send_login_otp(email: str) -> dict:
             )
             user = cur.fetchone()
             if user and user["status"] != "active":
+                logger.info("otp_send_early_return reason=inactive_user")
                 return {"challenge_id": str(challenge_id), **GENERIC_SEND_RESPONSE}
 
             purpose = "login" if user else "signup"
