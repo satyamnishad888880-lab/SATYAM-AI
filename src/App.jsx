@@ -19,21 +19,38 @@ const agents = [
 export default function App() {
   const [authState, setAuthState] = useState({ loading: true, session: null, recovery: false });
   const recoveryRef = useRef(false);
-  useEffect(() => satyamAuth.onAuthStateChange(({ event, session }) => {
-    if (event === "PASSWORD_RECOVERY") {
-      recoveryRef.current = true;
-      setAuthState({ loading: false, session: null, recovery: true });
-      return;
-    }
-    if (event === "USER_UPDATED" && recoveryRef.current) return;
-    if (event === "SIGNED_OUT") {
-      recoveryRef.current = false;
-      setAuthState({ loading: false, session: null, recovery: false });
-      return;
-    }
-    if (event === "SIGNED_IN" || event === "INITIAL_SESSION") recoveryRef.current = false;
-    setAuthState({ loading: false, session, recovery: false });
-  }), []);
+  useEffect(() => {
+    let active = true;
+    const unsubscribe = satyamAuth.onAuthStateChange(({ event, session }) => {
+      if (event === "PASSWORD_RECOVERY") {
+        recoveryRef.current = true;
+        setAuthState({ loading: false, session: null, recovery: true });
+        return;
+      }
+      if (event === "USER_UPDATED" && recoveryRef.current) return;
+      if (event === "SIGNED_OUT") {
+        recoveryRef.current = false;
+        setAuthState({ loading: false, session: null, recovery: false });
+        return;
+      }
+      if (event === "SIGNED_IN" || event === "INITIAL_SESSION") {
+        recoveryRef.current = false;
+        if (!session) {
+          setAuthState({ loading: false, session: null, recovery: false });
+          return;
+        }
+        setAuthState({ loading: true, session: null, recovery: false });
+        Promise.resolve().then(() => satyamAuth.loadAccountData()).then(() => {
+          if (active) setAuthState({ loading: false, session, recovery: false });
+        }).catch(() => {
+          if (active) setAuthState({ loading: false, session, recovery: false });
+        });
+        return;
+      }
+      setAuthState({ loading: false, session, recovery: false });
+    });
+    return () => { active = false; unsubscribe(); };
+  }, []);
   if (authState.loading) return <div className="auth-loading"><span className="auth-spinner"/> {t((() => { try { return window.localStorage.getItem("satyam-ai-language") || "en"; } catch { return "en"; } })(),"authLoading")}</div>;
   if (authState.recovery || !authState.session) return <AuthGate recoveryMode={authState.recovery}/>;
   return <Dashboard user={authState.session.user} />;
