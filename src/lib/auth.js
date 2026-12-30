@@ -151,6 +151,7 @@ export const satyamAuth = Object.freeze({
   signInWithPassword,
   signUp,
   verifySignupOtp,
+  saveOnboardingProfile,
   resendSignupOtp,
   resetPasswordForEmail,
   updatePassword,
