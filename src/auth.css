@@ -7,3 +7,5 @@
 .settings-logout{height:36px;flex-shrink:0;white-space:nowrap}
 .settings-logout:disabled{opacity:.55;cursor:wait}
 @media(max-width:480px){.settings-account{flex-wrap:wrap}.settings-logout{margin-left:67px}}
+.auth-form input#auth-email-otp{letter-spacing:.45em;font-size:20px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
+.auth-links button:disabled{opacity:.55;cursor:wait}
