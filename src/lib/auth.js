@@ -52,6 +52,27 @@ async function signUp(email, password) {
   return data;
 }
 
+async function verifySignupOtp(email, token) {
+  const client = requireClient();
+  const { data, error } = await client.auth.verifyOtp({
+    email: email.trim().toLowerCase(),
+    token: String(token).trim(),
+    type: "email"
+  });
+  throwAuthError(error);
+  return data;
+}
+
+async function resendSignupOtp(email) {
+  const client = requireClient();
+  const { data, error } = await client.auth.resend({
+    type: "signup",
+    email: email.trim().toLowerCase()
+  });
+  throwAuthError(error);
+  return data;
+}
+
 async function resetPasswordForEmail(email) {
   const client = requireClient();
   const { data, error } = await client.auth.resetPasswordForEmail(
@@ -66,8 +87,6 @@ async function updatePassword(password) {
   const client = requireClient();
   const { data, error } = await client.auth.updateUser({ password });
   throwAuthError(error);
-  // Revoke other sessions where possible; always clear this device's session
-  // so the next sign-in proves possession of the new password.
   const { error: signOutError } = await client.auth.signOut();
   if (signOutError) {
     const { error: localSignOutError } = await client.auth.signOut({ scope: "local" });
@@ -105,6 +124,8 @@ export const satyamAuth = Object.freeze({
   isConfigured: Boolean(supabase),
   signInWithPassword,
   signUp,
+  verifySignupOtp,
+  resendSignupOtp,
   resetPasswordForEmail,
   updatePassword,
   logout,
