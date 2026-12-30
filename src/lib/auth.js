@@ -63,15 +63,26 @@ async function verifySignupOtp(email, token) {
   return data;
 }
 
+// Safe to retry after OTP verification: every write is an idempotent upsert
+// for the authenticated user, and this function never consumes another OTP.
 async function saveOnboardingProfile(displayName, age) {
   const client = requireClient();
+  const normalizedName = String(displayName || "").trim();
+  const numericAge = Number(age);
+  if (normalizedName.length < 2 || normalizedName.length > 60) {
+    throw new Error("Your profile name is invalid. Please check it and retry.");
+  }
+  if (!Number.isInteger(numericAge) || numericAge < 13 || numericAge > 120) {
+    throw new Error("Your age is invalid. Please check it and retry.");
+  }
+
   const { data: { user }, error: userError } = await client.auth.getUser();
   throwAuthError(userError);
-  if (!user) throw new Error("Your verified session could not be found. Please sign in again.");
+  if (!user) throw new Error("Your verified session is unavailable. Sign in with your email and password, then finish profile setup.");
 
   const { error: profileError } = await client
     .from("player_profiles")
-    .upsert({ user_id: user.id, display_name: displayName.trim() }, { onConflict: "user_id" });
+    .upsert({ user_id: user.id, display_name: normalizedName }, { onConflict: "user_id" });
   throwAuthError(profileError);
 
   const { data: preferences, error: preferencesError } = await client
@@ -81,12 +92,12 @@ async function saveOnboardingProfile(displayName, age) {
     .maybeSingle();
   throwAuthError(preferencesError);
   const currentSettings = preferences?.settings && typeof preferences.settings === "object" ? preferences.settings : {};
-  const nextSettings = { ...currentSettings, onboarding: { ...(currentSettings.onboarding || {}), age: Number(age) } };
+  const nextSettings = { ...currentSettings, onboarding: { ...(currentSettings.onboarding || {}), age: numericAge } };
   const { error: savePreferencesError } = await client
     .from("player_preferences")
     .upsert({ user_id: user.id, settings: nextSettings }, { onConflict: "user_id" });
   throwAuthError(savePreferencesError);
-  return { user };
+  return { user, completed: true };
 }
 
 async function resendSignupOtp(email) {
