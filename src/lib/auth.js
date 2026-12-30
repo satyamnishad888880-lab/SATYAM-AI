@@ -57,10 +57,36 @@ async function verifySignupOtp(email, token) {
   const { data, error } = await client.auth.verifyOtp({
     email: email.trim().toLowerCase(),
     token: String(token).trim(),
-    type: "email"
+    type: "signup"
   });
   throwAuthError(error);
   return data;
+}
+
+async function saveOnboardingProfile(displayName, age) {
+  const client = requireClient();
+  const { data: { user }, error: userError } = await client.auth.getUser();
+  throwAuthError(userError);
+  if (!user) throw new Error("Your verified session could not be found. Please sign in again.");
+
+  const { error: profileError } = await client
+    .from("player_profiles")
+    .upsert({ user_id: user.id, display_name: displayName.trim() }, { onConflict: "user_id" });
+  throwAuthError(profileError);
+
+  const { data: preferences, error: preferencesError } = await client
+    .from("player_preferences")
+    .select("settings")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  throwAuthError(preferencesError);
+  const currentSettings = preferences?.settings && typeof preferences.settings === "object" ? preferences.settings : {};
+  const nextSettings = { ...currentSettings, onboarding: { ...(currentSettings.onboarding || {}), age: Number(age) } };
+  const { error: savePreferencesError } = await client
+    .from("player_preferences")
+    .upsert({ user_id: user.id, settings: nextSettings }, { onConflict: "user_id" });
+  throwAuthError(savePreferencesError);
+  return { user };
 }
 
 async function resendSignupOtp(email) {
