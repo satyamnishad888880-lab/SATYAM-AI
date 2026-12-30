@@ -1,0 +1,9 @@
+.auth-password-toggle{width:28px;height:28px;flex-shrink:0;display:grid;place-items:center;border:0;border-radius:6px;background:transparent;color:#8ea7bf}
+.auth-password-toggle:hover{color:var(--cyan)}
+.auth-links{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;margin-top:17px;color:#71859d;font-size:10px}
+.auth-links button{border:0;background:transparent;color:#71d8f4;font-size:10px;padding:4px}
+.auth-links button:hover{text-decoration:underline}
+.auth-recovery-note{margin:13px 0 0;color:#8da6be;font-size:10px;line-height:1.6;text-align:center}
+.settings-logout{height:36px;flex-shrink:0;white-space:nowrap}
+.settings-logout:disabled{opacity:.55;cursor:wait}
+@media(max-width:480px){.settings-account{flex-wrap:wrap}.settings-logout{margin-left:67px}}

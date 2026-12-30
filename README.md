@@ -2,28 +2,36 @@
 
 React + Vite frontend for SATYAM AI by Satyam Nishad.
 
-## Frontend features
+## Frontend
 - Responsive black/blue JARVIS-style dashboard.
+- Supabase Auth email + password sign-in and account creation.
+- Password recovery by secure Supabase recovery link; a valid recovery session is required before accepting a new password.
+- Supabase session persistence and automatic token refresh.
 - Streaming chat client using Server-Sent Events (SSE).
 - Stop generation and retry support. Retry reuses the original idempotency key.
-- Conversation ID is retained for the active chat so the backend can load multi-turn context.
 - Voice input/output through browser speech APIs where supported.
-- Photo input for JPG, PNG, and WebP (5 MB each; up to four images per message), sent inline to a vision-capable model.
-- Centralized API error handling.
-- User-facing personality guidance uses neutral forms of address and keeps SATYAM clearly identified as an AI.
+- Photo input for JPG, PNG, and WebP (5 MB each; up to four images per message).
+- Ephemeral chat: messages remain in React memory only.
+- Optional BYOK provider key stored in browser localStorage; never sent in the chat JSON body or URL.
 
-## Run
-Install Node.js, then run:
+## Environment
+Set these frontend build-time variables:
+- `VITE_SUPABASE_URL`: Supabase project URL.
+- `VITE_SUPABASE_PUBLISHABLE_KEY`: Supabase publishable key (legacy anon key is supported for compatibility).
+- `VITE_API_BASE_URL`: protected Python chat API origin.
+- `VITE_AUTH_REDIRECT_URL` (optional): exact HTTPS URL allowed in Supabase Auth URL Configuration. Defaults to the current app origin.
 
-```bash
-npm install
-npm run dev -- --host 0.0.0.0
-```
+Never put a Supabase service-role/secret key, database password, or model-provider secret in a `VITE_` variable.
 
-Set `VITE_API_BASE_URL` to the protected Python API origin before running the frontend. Do not put provider secrets or Supabase service-role keys in Vite environment variables.
+## Authentication flow
+- Existing users sign in using `supabase.auth.signInWithPassword({ email, password })`.
+- New users use `supabase.auth.signUp({ email, password })`. If email confirmation is enabled in Supabase, the user follows the confirmation link and then signs in with the password. No six-digit OTP or magic-link sign-in is used in the main login path.
+- Forgot password calls `resetPasswordForEmail` with the configured redirect URL.
+- The app listens for the Supabase `PASSWORD_RECOVERY` event and only then displays the new-password form. After a successful password update, the current sessions are signed out and the user signs in again.
+- Supabase Auth stores password hashes and manages sessions; SATYAM AI does not store raw passwords.
+- Configure the Supabase Auth Site URL and exact allowed redirect URLs for the web deployment and Android callback before testing recovery on those platforms.
 
-## Streaming API contract
-
+## Chat API contract
 `POST /api/v1/chat/stream`
 
 Required headers:
@@ -32,52 +40,17 @@ Required headers:
 - `Accept: text/event-stream`
 - `Content-Type: application/json`
 
-Example request body:
+The backend must validate the Supabase bearer token, enforce per-user conversation ownership, and make idempotency keys user-scoped. Chat content remains ephemeral and is not written to chat tables or object storage.
 
-```json
-{
-  "conversation_id": "stable-conversation-id",
-  "message": "Help me debug this code",
-  "attachments": []
-}
-```
+The frontend expects `globalThis.__SATYAM_AUTH__.getAccessToken()`; this adapter now returns the current Supabase access token.
 
-Expected SSE event types: `message_start`, `text_delta`, `tool_status`, `message_complete`, and `error`. A text delta may be sent as JSON with `type` and `delta`, or as an SSE event named `text_delta` with a `data:` payload. The server must validate the bearer token, enforce per-user conversation ownership, and make idempotency keys user-scoped. Reusing the same key on retry must not create a duplicate assistant response.
+## BYOK and provider
+- BYOK is optional and sent over HTTPS in `X-Satyam-Provider-Key`, never in the JSON body or URL.
+- The backend uses its configured OpenAI-compatible `LLM_BASE_URL` and `LLM_MODEL`; BYOK changes only the credential.
+- Do not expose backend provider secrets in frontend variables.
 
-The frontend expects an auth adapter at `globalThis.__SATYAM_AUTH__.getAccessToken()`. This is intentionally not wired to Supabase until the separate auth/RLS review. Without an authenticated session, chat will show a sign-in-required error rather than silently sending an unauthenticated request.
-
-## Important integration status
-The chat endpoint is authenticated and stateless. Photo bytes are validated and forwarded inline to the configured model for that request only; there is no file upload, object-storage write, chat-table write, or database message persistence.
-
-The backend system prompt includes self-serve instructions for API-key setup without asking users to disclose secrets.
-
-
-## Email-first sign-in (OTP + magic link)
-- App launch is gated by Supabase Auth. Signed-out users see email entry first; successful verification opens Chat directly.
-- Email OTP is verified with `verifyOtp({ email, token, type: "email" })`. Magic-link callbacks use the Supabase client's PKCE URL detection and restore the session before the chat renders.
-- Set frontend `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, and optionally `VITE_AUTH_REDIRECT_URL` (defaults to the current origin). Add the redirect URL to the Supabase Auth URL allow-list and configure the email template to include the six-digit `{{ .Token }}` code as well as its confirmation link.
-- For a native Android WebView wrapper, register the chosen callback scheme/host in the Android intent filter and forward the full callback URL to the WebView. This repository currently contains no Android manifest or native wrapper, so native APK intent-filter wiring must be completed in that wrapper; browser/WebView PKCE callback handling is implemented here.
-- Chat remains ephemeral: messages live in React memory only. The chat API continues to require a verified Supabase bearer token.
-
-## Optional BYOK (bring your own API key)
-- The chat header key button accepts an optional provider API key. If no key is supplied, the backend uses its configured server-side `LLM_API_KEY`.
-- The key is saved in this browser profile's localStorage so it survives reloads/reopens; Settings and the chat-header key control can replace or clear it. It is never written to the application database, chat JSON, URL, or frontend build bundle.
-- localStorage is device/browser storage, not a secure secret vault: anyone with access to the unlocked browser profile, and successful same-origin XSS, may be able to read it. Use a trusted HTTPS origin, protect the device, and clear the key on shared devices.
-- For each chat request, the browser sends the key over HTTPS in the `X-Satyam-Provider-Key` request header, never in the JSON body or URL. The backend uses it only for that provider call and does not persist or application-log it. The key is not returned in SSE responses or error messages.
-- The optional BYOK header does not replace or weaken the required Supabase `Authorization: Bearer` header. Chat content remains ephemeral and is not written to chat tables.
-- BYOK uses the backend's configured OpenAI-compatible `LLM_BASE_URL` and `LLM_MODEL`; it changes the credential, not the provider endpoint/model. Use only a trusted HTTPS deployment. Infrastructure/proxy access logs should be configured not to record the custom key header.
-
-
-## Gemini vision and low-latency streaming
-- Configure `LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta`, `LLM_MODEL=gemini-3.8-flash`, and a server-side Gemini `LLM_API_KEY` from Google AI Studio. Gemini's OpenAI-compatible Chat Completions endpoint supports SSE streaming and multimodal image input.
-- `LLM_MAX_OUTPUT_TOKENS=2048` (default) caps response length. A shared async HTTP client reuses keep-alive connections and uses short connection timeouts, but actual latency depends on model availability, account tier, network and provider load.
-- Photos: JPG/PNG/WebP only, maximum 5 MB per selected photo in the composer (the API accepts up to four). Backend validates base64, declared MIME, byte count and image signature. Images are forwarded inline and never written to database or file storage.
-- BYOK replaces only the request credential. To use a Gemini key, the deployment still needs Gemini-compatible `LLM_BASE_URL` and a vision-capable `LLM_MODEL`; do not put server secrets in frontend `VITE_` variables.
-
-
-## Android debug APK (Capacitor)
-- Native package ID: `com.satyam.ai`; app callback: `satyamai://login-callback`.
-- Before running the Android workflow, configure repository Actions secrets `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, and `VITE_API_BASE_URL` with HTTPS origins. These values are embedded as public frontend configuration; never put provider or Supabase service-role secrets in them.
-- Add `satyamai://login-callback` to Supabase Auth's allowed redirect URLs. The Android manifest registers this callback, and the Capacitor App URL listener exchanges the PKCE code with Supabase. Six-digit email OTP verification remains available in-app.
-- The workflow generates the native Android project from Capacitor, verifies the package/deep-link configuration, assembles a debug APK and uploads it as a 14-day Actions artifact.
-- Chat remains `OFF · EPHEMERAL`; the authenticated stream still requires the Supabase bearer token, and BYOK is still sent only through `X-Satyam-Provider-Key`. Backend photo validation/rate enforcement is untouched by this frontend-only Android wrapper.
+## Android debug APK
+- Native package ID: `com.satyam.ai`.
+- Configure the three required frontend variables as GitHub Actions secrets/variables before building.
+- Android recovery deep-link handling and allowed callback URL must be validated on a real device before treating password recovery as production-ready.
+- The workflow creates a debug APK artifact; it does not deploy the web app or change Supabase settings.

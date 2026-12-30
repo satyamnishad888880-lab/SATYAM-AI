@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import AuthGate from "./components/AuthGate.jsx";
 import { satyamAuth } from "./lib/auth.js";
 import { Activity, Bot, ChevronRight, CircleHelp, Code2, Cpu, Globe2, LockKeyhole, Menu, MessageSquare, Settings2, ShieldCheck, Sparkles, Wifi } from "lucide-react";
@@ -17,10 +17,25 @@ const agents = [
 ];
 
 export default function App() {
-  const [authState, setAuthState] = useState({ loading: true, session: null });
-  useEffect(() => satyamAuth.onAuthStateChange(({ session }) => setAuthState({ loading: false, session })), []);
+  const [authState, setAuthState] = useState({ loading: true, session: null, recovery: false });
+  const recoveryRef = useRef(false);
+  useEffect(() => satyamAuth.onAuthStateChange(({ event, session }) => {
+    if (event === "PASSWORD_RECOVERY") {
+      recoveryRef.current = true;
+      setAuthState({ loading: false, session: null, recovery: true });
+      return;
+    }
+    if (event === "USER_UPDATED" && recoveryRef.current) return;
+    if (event === "SIGNED_OUT") {
+      recoveryRef.current = false;
+      setAuthState({ loading: false, session: null, recovery: false });
+      return;
+    }
+    if (event === "SIGNED_IN" || event === "INITIAL_SESSION") recoveryRef.current = false;
+    setAuthState({ loading: false, session, recovery: false });
+  }), []);
   if (authState.loading) return <div className="auth-loading"><span className="auth-spinner"/> {t((() => { try { return window.localStorage.getItem("satyam-ai-language") || "en"; } catch { return "en"; } })(),"authLoading")}</div>;
-  if (!authState.session) return <AuthGate />;
+  if (authState.recovery || !authState.session) return <AuthGate recoveryMode={authState.recovery}/>;
   return <Dashboard user={authState.session.user} />;
 }
 
@@ -68,7 +83,7 @@ function Dashboard({ user }) {
       <div className="content">
         {page==="Overview" && <Overview onNavigate={setPage} language={appLanguage}/>}
         {page==="Chat" && <Chat byokKey={byokKey} setByokKey={setByokKey} responseStyle={responseStyle} setResponseStyle={setResponseStyle} voiceProfile={voiceProfile} initialDraft={pendingSkill} onInitialDraftConsumed={()=>setPendingSkill("")} haptics={haptics} language={appLanguage}/> }
-        {page==="Settings" && <Settings user={user} byokKey={byokKey} setByokKey={setByokKey} responseStyle={responseStyle} setResponseStyle={setResponseStyle} voiceProfile={voiceProfile} setVoiceProfile={setVoiceProfile} theme={theme} setTheme={setTheme} textScale={textScale} setTextScale={setTextScale} haptics={haptics} setHaptics={setHaptics} appLanguage={appLanguage} setAppLanguage={setAppLanguage} onUseSkill={useSkill} onHaptic={triggerHaptic}/>}
+        {page==="Settings" && <Settings user={user} byokKey={byokKey} setByokKey={setByokKey} responseStyle={responseStyle} setResponseStyle={setResponseStyle} voiceProfile={voiceProfile} setVoiceProfile={setVoiceProfile} theme={theme} setTheme={setTheme} textScale={textScale} setTextScale={setTextScale} haptics={haptics} setHaptics={setHaptics} appLanguage={appLanguage} setAppLanguage={setAppLanguage} onUseSkill={useSkill} onHaptic={triggerHaptic} onLogout={() => satyamAuth.logout()}/>}
         {page==="Agents" && <section><div className="eyebrow">{t(appLanguage,"intelligenceLayer")}</div><h1>{t(appLanguage,"specialistTitle")}</h1><p className="lead">{t(appLanguage,"specialistLead")}</p><div className="agent-grid">{agents.map(agent=><AgentCard key={t(appLanguage,agent.nameKey)} agent={agent} language={appLanguage}/>)}</div></section>}
         {page==="Memory" && <MemoryPanel language={appLanguage}/>}
       </div>

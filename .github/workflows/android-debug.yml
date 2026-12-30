@@ -3,6 +3,7 @@ name: Android debug APK
 on:
   push:
     branches:
+      - main
       - feature/android-capacitor-apk-v1
   workflow_dispatch:
 
