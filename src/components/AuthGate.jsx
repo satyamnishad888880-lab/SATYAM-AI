@@ -54,7 +54,7 @@ export default function AuthGate({ recoveryMode = false }) {
           setNotice("We sent a 6-digit verification code. Enter it here to activate your account.");
         }
       } else if (mode === "verify-email") {
-        if (!/^\\d{6}$/.test(otp)) throw new Error("Enter the 6-digit code from your email.");
+        if (!/^[0-9]{6}$/.test(otp)) throw new Error("Enter the 6-digit code from your email.");
         await satyamAuth.verifySignupOtp(email, otp);
         setOtp("");
         setNotice("Email verified. Signing you in…");
@@ -112,7 +112,7 @@ export default function AuthGate({ recoveryMode = false }) {
 
       {mode === "verify-email" ? <>
         <label htmlFor="auth-email-otp">6-DIGIT VERIFICATION CODE</label>
-        <div className="auth-input-wrap"><KeyRound size={17}/><input id="auth-email-otp" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} placeholder="000000" value={otp} onChange={event=>setOtp(event.target.value.replace(/\\D/g, "").slice(0, 6))} required disabled={busy}/></div>
+        <div className="auth-input-wrap"><KeyRound size={17}/><input id="auth-email-otp" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} placeholder="000000" value={otp} onChange={event=>setOtp(event.target.value.replace(/[^0-9]/g, "").slice(0, 6))} required disabled={busy}/></div>
         <p className="auth-recovery-note">Code sent to {email}. Enter it here—no email link is needed.</p>
       </> : mode !== "forgot" && <>
         <label htmlFor="auth-password">{mode === "recovery" ? "NEW PASSWORD" : "PASSWORD"}</label>
