@@ -173,18 +173,18 @@ export default function AuthGate({ recoveryMode = false }) {
         <p className="auth-recovery-note">Code requested for {email}. No confirmation link is needed.</p>
       </>}
 
-      {mode === "forgot" && <>
+      {mode === "profile-save" && <p className="auth-recovery-note">Email verification is complete. Your name and age are ready to save; you do not need another verification code.</p>}\n\n      {mode === "forgot" && <>
         <label htmlFor="auth-email">EMAIL ADDRESS</label>
         <div className="auth-input-wrap"><Mail size={17}/><input id="auth-email" type="email" autoComplete="email" inputMode="email" placeholder="you@example.com" value={email} onChange={event=>setEmail(event.target.value)} required disabled={busy}/></div>
       </>}
 
-      <button className="auth-submit" type="submit" disabled={busy || !satyamAuth.isConfigured}>{busy ? "PLEASE WAIT…" : mode === "login" ? "SIGN IN" : mode === "name" ? "CONTINUE" : mode === "age" ? "CONTINUE" : mode === "password" ? "CONTINUE" : mode === "email" ? "SEND 6-DIGIT CODE" : mode === "verify-email" ? "VERIFY & ENTER" : mode === "forgot" ? "SEND RECOVERY LINK" : "UPDATE PASSWORD"}</button>
+      <button className="auth-submit" type="submit" disabled={busy || !satyamAuth.isConfigured}>{busy ? "PLEASE WAIT…" : mode === "login" ? "SIGN IN" : mode === "name" ? "CONTINUE" : mode === "age" ? "CONTINUE" : mode === "password" ? "CONTINUE" : mode === "email" ? "SEND 6-DIGIT CODE" : mode === "verify-email" ? "VERIFY & ENTER" : mode === "profile-save" ? "RETRY PROFILE SAVE" : mode === "forgot" ? "SEND RECOVERY LINK" : "UPDATE PASSWORD"}</button>
     </form>
 
     {signupIndex >= 0 && signupIndex < 4 && <button className="auth-back" type="button" onClick={()=>setMode(SIGNUP_STEPS[signupIndex - 1] || "login")} disabled={busy}><ArrowLeft size={14}/> Back</button>}
     {mode === "login" && <div className="auth-links"><button type="button" onClick={()=>changeMode("forgot")}>Forgot password?</button><span>New here?</span><button type="button" onClick={()=>changeMode("name")}>Create account</button></div>}
     {mode === "verify-email" && <div className="auth-links"><button type="button" onClick={resendOtp} disabled={busy}>Resend code</button><button type="button" onClick={()=>changeMode("email")} disabled={busy}>Change email</button></div>}
-    {mode === "forgot" && <button className="auth-back" type="button" onClick={()=>changeMode("login")}><ArrowLeft size={14}/> Back to sign in</button>}
+    {mode === "profile-save" && <p className="auth-recovery-note">If saving fails again, retry here. The verified session is reused and the OTP is not requested again.</p>}\n    {mode === "forgot" && <button className="auth-back" type="button" onClick={()=>changeMode("login")}><ArrowLeft size={14}/> Back to sign in</button>}
     {mode === "recovery" && <p className="auth-recovery-note">This form is available only after opening a valid Supabase password-recovery link.</p>}
 
     {error && <div className="auth-alert" role="alert">{error}</div>}
