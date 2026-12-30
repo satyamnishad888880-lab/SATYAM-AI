@@ -16,120 +16,61 @@ export const supabase = SUPABASE_URL && SUPABASE_PUBLISHABLE_KEY
   : null;
 
 function requireClient() {
-  if (!supabase) {
-    throw new Error("Supabase Auth is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY.");
-  }
+  if (!supabase) throw new Error("Supabase Auth is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY.");
   return supabase;
-}
-
-function redirectUrl() {
-  if (AUTH_REDIRECT_URL) return AUTH_REDIRECT_URL;
-  return typeof window !== "undefined" ? window.location.origin : undefined;
 }
 
 function throwAuthError(error) {
   if (error) throw new Error(error.message || "Authentication request failed. Please try again.");
 }
 
-async function signInWithPassword(email, password) {
+function normalizeEmail(email) {
+  const value = String(email || "").trim().toLowerCase();
+  if (!value || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+    throw new Error("Enter a valid email address.");
+  }
+  return value;
+}
+
+async function sendEmailOtp(email) {
   const client = requireClient();
-  const { data, error } = await client.auth.signInWithPassword({
-    email: email.trim().toLowerCase(),
-    password
+  const { data, error } = await client.auth.signInWithOtp({
+    email: normalizeEmail(email),
+    options: { shouldCreateUser: true }
   });
   throwAuthError(error);
   return data;
 }
 
-async function signUp(email, password) {
+async function verifyEmailOtp(email, token) {
   const client = requireClient();
-  const { data, error } = await client.auth.signUp({
-    email: email.trim().toLowerCase(),
-    password,
-    options: { emailRedirectTo: redirectUrl() }
-  });
-  throwAuthError(error);
-  return data;
-}
-
-async function verifySignupOtp(email, token) {
-  const client = requireClient();
+  const code = String(token || "").trim();
+  if (!/^[0-9]{6}$/.test(code)) throw new Error("Enter the 6-digit code from your email.");
   const { data, error } = await client.auth.verifyOtp({
-    email: email.trim().toLowerCase(),
-    token: String(token).trim(),
-    type: "signup"
+    email: normalizeEmail(email),
+    token: code,
+    type: "email"
   });
   throwAuthError(error);
   return data;
 }
 
-// Safe to retry after OTP verification: every write is an idempotent upsert
-// for the authenticated user, and this function never consumes another OTP.
-async function saveOnboardingProfile(displayName, age) {
-  const client = requireClient();
-  const normalizedName = String(displayName || "").trim();
-  const numericAge = Number(age);
-  if (normalizedName.length < 2 || normalizedName.length > 60) {
-    throw new Error("Your profile name is invalid. Please check it and retry.");
-  }
-  if (!Number.isInteger(numericAge) || numericAge < 13 || numericAge > 120) {
-    throw new Error("Your age is invalid. Please check it and retry.");
-  }
+async function resendEmailOtp(email) {
+  return sendEmailOtp(email);
+}
 
+async function loadAccountData() {
+  const client = requireClient();
   const { data: { user }, error: userError } = await client.auth.getUser();
   throwAuthError(userError);
-  if (!user) throw new Error("Your verified session is unavailable. Sign in with your email and password, then finish profile setup.");
-
-  const { error: profileError } = await client
-    .from("player_profiles")
-    .upsert({ user_id: user.id, display_name: normalizedName }, { onConflict: "user_id" });
-  throwAuthError(profileError);
-
-  const { data: preferences, error: preferencesError } = await client
-    .from("player_preferences")
-    .select("settings")
-    .eq("user_id", user.id)
-    .maybeSingle();
-  throwAuthError(preferencesError);
-  const currentSettings = preferences?.settings && typeof preferences.settings === "object" ? preferences.settings : {};
-  const nextSettings = { ...currentSettings, onboarding: { ...(currentSettings.onboarding || {}), age: numericAge } };
-  const { error: savePreferencesError } = await client
-    .from("player_preferences")
-    .upsert({ user_id: user.id, settings: nextSettings }, { onConflict: "user_id" });
-  throwAuthError(savePreferencesError);
-  return { user, completed: true };
-}
-
-async function resendSignupOtp(email) {
-  const client = requireClient();
-  const { data, error } = await client.auth.resend({
-    type: "signup",
-    email: email.trim().toLowerCase()
-  });
-  throwAuthError(error);
-  return data;
-}
-
-async function resetPasswordForEmail(email) {
-  const client = requireClient();
-  const { data, error } = await client.auth.resetPasswordForEmail(
-    email.trim().toLowerCase(),
-    { redirectTo: redirectUrl() }
-  );
-  throwAuthError(error);
-  return data;
-}
-
-async function updatePassword(password) {
-  const client = requireClient();
-  const { data, error } = await client.auth.updateUser({ password });
-  throwAuthError(error);
-  const { error: signOutError } = await client.auth.signOut();
-  if (signOutError) {
-    const { error: localSignOutError } = await client.auth.signOut({ scope: "local" });
-    throwAuthError(localSignOutError);
-  }
-  return data;
+  if (!user) throw new Error("Your verified session is unavailable. Please request a fresh email code.");
+  const [profileResult, preferencesResult] = await Promise.all([
+    client.from("player_profiles").select("*").eq("user_id", user.id).maybeSingle(),
+    client.from("player_preferences").select("*").eq("user_id", user.id).maybeSingle()
+  ]);
+  throwAuthError(profileResult.error);
+  throwAuthError(preferencesResult.error);
+  return { user, profile: profileResult.data, preferences: preferencesResult.data };
 }
 
 async function logout() {
@@ -159,13 +100,10 @@ function onAuthStateChange(callback) {
 
 export const satyamAuth = Object.freeze({
   isConfigured: Boolean(supabase),
-  signInWithPassword,
-  signUp,
-  verifySignupOtp,
-  saveOnboardingProfile,
-  resendSignupOtp,
-  resetPasswordForEmail,
-  updatePassword,
+  sendEmailOtp,
+  verifyEmailOtp,
+  resendEmailOtp,
+  loadAccountData,
   logout,
   getAccessToken,
   onAuthStateChange
