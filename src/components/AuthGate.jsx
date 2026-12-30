@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Mail, LockKeyhole, ShieldCheck, Sparkles, ArrowLeft, Eye, EyeOff } from "lucide-react";
+import { Mail, LockKeyhole, ShieldCheck, Sparkles, ArrowLeft, Eye, EyeOff, KeyRound } from "lucide-react";
 import { satyamAuth } from "../lib/auth.js";
 import { SATYAM_IDENTITY } from "../lib/personality.js";
 
@@ -9,6 +9,7 @@ export default function AuthGate({ recoveryMode = false }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [otp, setOtp] = useState("");
   const [mode, setMode] = useState(recoveryMode ? "recovery" : "login");
   const [busy, setBusy] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -29,6 +30,7 @@ export default function AuthGate({ recoveryMode = false }) {
     setMode(nextMode);
     setPassword("");
     setConfirmPassword("");
+    setOtp("");
     setError("");
     setNotice("");
   };
@@ -48,8 +50,14 @@ export default function AuthGate({ recoveryMode = false }) {
         if (!result.session) {
           setPassword("");
           setConfirmPassword("");
-          setNotice("Account created. Check your email for the confirmation link, then sign in with your password.");
+          setMode("verify-email");
+          setNotice("We sent a 6-digit verification code. Enter it here to activate your account.");
         }
+      } else if (mode === "verify-email") {
+        if (!/^\\d{6}$/.test(otp)) throw new Error("Enter the 6-digit code from your email.");
+        await satyamAuth.verifySignupOtp(email, otp);
+        setOtp("");
+        setNotice("Email verified. Signing you in…");
       } else if (mode === "forgot") {
         await satyamAuth.resetPasswordForEmail(email);
         setNotice("If an account exists for that email, a password recovery link has been sent.");
@@ -69,7 +77,22 @@ export default function AuthGate({ recoveryMode = false }) {
     }
   };
 
+  const resendOtp = async () => {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await satyamAuth.resendSignupOtp(email);
+      setNotice("A new verification code has been requested. Check your inbox.");
+    } catch (caught) {
+      setError(caught?.message || "Could not resend the code. Please wait and try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const title = mode === "signup" ? "Create your account"
+    : mode === "verify-email" ? "Verify your email"
     : mode === "forgot" ? "Reset your password"
     : mode === "recovery" ? "Choose a new password"
     : "Welcome back";
@@ -84,10 +107,14 @@ export default function AuthGate({ recoveryMode = false }) {
     <form onSubmit={submit} className="auth-form">
       {mode !== "recovery" && <>
         <label htmlFor="auth-email">EMAIL ADDRESS</label>
-        <div className="auth-input-wrap"><Mail size={17}/><input id="auth-email" type="email" autoComplete="email" inputMode="email" placeholder="you@example.com" value={email} onChange={event=>setEmail(event.target.value)} required disabled={busy}/></div>
+        <div className="auth-input-wrap"><Mail size={17}/><input id="auth-email" type="email" autoComplete="email" inputMode="email" placeholder="you@example.com" value={email} onChange={event=>setEmail(event.target.value)} required disabled={busy || mode === "verify-email"}/></div>
       </>}
 
-      {mode !== "forgot" && <>
+      {mode === "verify-email" ? <>
+        <label htmlFor="auth-email-otp">6-DIGIT VERIFICATION CODE</label>
+        <div className="auth-input-wrap"><KeyRound size={17}/><input id="auth-email-otp" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} placeholder="000000" value={otp} onChange={event=>setOtp(event.target.value.replace(/\\D/g, "").slice(0, 6))} required disabled={busy}/></div>
+        <p className="auth-recovery-note">Code sent to {email}. Enter it here—no email link is needed.</p>
+      </> : mode !== "forgot" && <>
         <label htmlFor="auth-password">{mode === "recovery" ? "NEW PASSWORD" : "PASSWORD"}</label>
         <div className="auth-input-wrap"><LockKeyhole size={17}/><input id="auth-password" type={showPassword?"text":"password"} autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={MIN_PASSWORD_LENGTH} placeholder="At least 8 characters" value={password} onChange={event=>setPassword(event.target.value)} required disabled={busy}/><button className="auth-password-toggle" type="button" onClick={()=>setShowPassword(value=>!value)} aria-label={showPassword?"Hide password":"Show password"}>{showPassword?<EyeOff size={16}/>:<Eye size={16}/>}</button></div>
       </>}
@@ -97,11 +124,12 @@ export default function AuthGate({ recoveryMode = false }) {
         <div className="auth-input-wrap"><LockKeyhole size={17}/><input id="auth-confirm-password" type={showPassword?"text":"password"} autoComplete="new-password" minLength={MIN_PASSWORD_LENGTH} placeholder="Enter password again" value={confirmPassword} onChange={event=>setConfirmPassword(event.target.value)} required disabled={busy}/></div>
       </>}
 
-      <button className="auth-submit" type="submit" disabled={busy || !satyamAuth.isConfigured}>{busy ? "PLEASE WAIT…" : mode === "login" ? "SIGN IN" : mode === "signup" ? "CREATE ACCOUNT" : mode === "forgot" ? "SEND RECOVERY LINK" : "UPDATE PASSWORD"}</button>
+      <button className="auth-submit" type="submit" disabled={busy || !satyamAuth.isConfigured}>{busy ? "PLEASE WAIT…" : mode === "login" ? "SIGN IN" : mode === "signup" ? "CREATE ACCOUNT" : mode === "verify-email" ? "VERIFY & CONTINUE" : mode === "forgot" ? "SEND RECOVERY LINK" : "UPDATE PASSWORD"}</button>
     </form>
 
     {mode === "login" && <div className="auth-links"><button type="button" onClick={()=>changeMode("forgot")}>Forgot password?</button><span>New here?</span><button type="button" onClick={()=>changeMode("signup")}>Create account</button></div>}
     {mode === "signup" && <div className="auth-links"><span>Already have an account?</span><button type="button" onClick={()=>changeMode("login")}>Sign in</button></div>}
+    {mode === "verify-email" && <div className="auth-links"><button type="button" onClick={resendOtp} disabled={busy}>Resend code</button><button type="button" onClick={()=>changeMode("signup")} disabled={busy}>Change email</button></div>}
     {mode === "forgot" && <button className="auth-back" type="button" onClick={()=>changeMode("login")}><ArrowLeft size={14}/> Back to sign in</button>}
     {mode === "recovery" && <p className="auth-recovery-note">This form is available only after opening a valid Supabase password-recovery link.</p>}
 
