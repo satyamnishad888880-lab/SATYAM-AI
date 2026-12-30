@@ -69,6 +69,8 @@ export default function AuthGate({ recoveryMode = false }) {
         if (!result.session) {
           setMode("verify-email");
           setNotice("Your account is ready for verification. Check your inbox and spam for the 6-digit code.");
+        } else {
+          await satyamAuth.saveOnboardingProfile(name, age);
         }
       } else if (mode === "verify-email") {
         if (!/^[0-9]{6}$/.test(otp)) throw new Error("Enter the 6-digit code from your email.");
