@@ -44,11 +44,13 @@ jobs:
           node scripts/patch-android-manifest.mjs
           npx cap sync android
           node scripts/patch-android-manifest.mjs
-      - name: Verify native app identity and deep link
+      - name: Verify native app identity and legacy auth deep-link removal
         run: |
           grep -q 'applicationId "com.satyam.ai"' android/app/build.gradle
-          grep -q 'android:scheme="satyamai"' android/app/src/main/AndroidManifest.xml
-          grep -q 'android:host="login-callback"' android/app/src/main/AndroidManifest.xml
+          if grep -Eq 'android:scheme="satyamai"|android:host="login-callback"' android/app/src/main/AndroidManifest.xml; then
+            echo "Legacy magic-link deep-link declaration must not be present."
+            exit 1
+          fi
       - name: Assemble debug APK
         working-directory: android
         run: ./gradlew --no-daemon assembleDebug
