@@ -6,9 +6,13 @@ from fastapi.testclient import TestClient
 
 def test_chat_stream_is_authenticated_and_ephemeral(monkeypatch):
  monkeypatch.setenv("SUPABASE_URL","https://example.supabase.co")
- monkeypatch.setenv("SUPABASE_ANON_KEY","test-anon-key")
+ monkeypatch.setenv("SUPABASE_ANON_KEY","")
  monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY","test-service-role-key")
  monkeypatch.setenv("LLM_API_KEY","test-llm-key")
+ monkeypatch.setenv("RESEND_API_KEY","test-resend-key")
+ monkeypatch.setenv("RESEND_FROM_EMAIL","SATYAM AI <test@example.com>")
+ monkeypatch.setenv("OTP_PEPPER","test-otp-pepper-with-more-than-32-characters")
+ monkeypatch.setenv("SESSION_SIGNING_KEY","test-session-signing-key-with-more-than-32-characters")
  from app.core.config import settings
  settings.cache_clear()
  main=importlib.import_module("app.main")
