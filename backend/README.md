@@ -1,40 +1,59 @@
 # SATYAM AI FastAPI backend
 
-## Custom SATYAM AI authentication
+## SATYAM-owned email OTP and sessions
 
-Email OTP and sessions are owned by this backend. Supabase Auth is not used to send OTPs, verify OTPs, create browser sessions, or redirect users. The backend uses the Supabase Admin API only to create/find the canonical `auth.users` UUID after a valid OTP. This preserves existing foreign keys and signup triggers.
+SATYAM AI owns the email OTP flow, account registry and sessions. Runtime login/signup does not call Supabase Auth: no `signInWithOtp`, `verifyOtp`, Admin API, magic link, password auth, or Supabase Auth session. The backend uses Supabase Postgres through its server-only service-role client as a database transport; identity records live in `public.users`, codes in `public.otp_codes`, and sessions in `public.sessions`.
 
-- `POST /api/auth/send-otp`: creates a cryptographically random 6-digit code, stores a salted + peppered SHA-256 digest, and sends the code through Resend.
-- `POST /api/auth/verify-otp`: atomically consumes the code, resolves or creates the `auth.users` registry row, then issues a SATYAM-signed HttpOnly cookie.
+- `POST /api/auth/send-otp`: creates a cryptographically random 6-digit code, stores a salted + peppered SHA-256 digest, and sends it through the configured SMTP or Resend provider.
+- `POST /api/auth/verify-otp`: atomically consumes the code, upserts a SATYAM-owned user, then issues a SATYAM-signed HttpOnly cookie.
 - `GET /api/auth/me`: validates the SATYAM session and returns the account, profile and preferences.
 - `POST /api/auth/logout`: revokes the session and clears the cookie.
-- `POST /api/v1/chat/stream`: accepts the same SATYAM HttpOnly cookie; it no longer verifies Supabase Auth bearer tokens.
+- `POST /api/v1/chat/stream`: accepts the same SATYAM HttpOnly cookie; it does not verify Supabase Auth bearer tokens.
 
-The browser never receives the session signing key, OTP pepper, service-role key, or Resend key. The session cookie is Secure, HttpOnly and SameSite=Lax. Frontend requests use `credentials: include`; there is no emailRedirectTo, callback URL, magic-link or Supabase Auth session.
+The browser never receives the service-role key, OTP pepper, session signing key, SMTP App Password or Resend key. The session cookie is Secure, HttpOnly and SameSite=Lax. Frontend requests use `credentials: include`.
 
-## Required backend environment
+## OTP email providers
 
+Gmail SMTP is the initial provider:
+- `OTP_EMAIL_PROVIDER=smtp`
+- `SMTP_HOST=smtp.gmail.com`
+- `SMTP_PORT=587` (STARTTLS) or `465` (implicit TLS)
+- `SMTP_EMAIL` is the business Gmail sender address
+- `SMTP_APP_PASSWORD` is the Google App Password, not the normal Gmail password
+- `SMTP_FROM_NAME=SATYAM AI`
+
+To switch later, set `OTP_EMAIL_PROVIDER=resend`, then configure `RESEND_API_KEY` and `RESEND_FROM_EMAIL` for a verified sender/domain. No frontend changes are required.
+
+## Required Render backend environment
+
+Required:
 - `SUPABASE_URL`
-- `SUPABASE_SERVICE_ROLE_KEY` (backend only; used for auth.users registry and protected server-side data queries)
+- `SUPABASE_SERVICE_ROLE_KEY` (backend only; Postgres data transport and service-role access)
 - `LLM_API_KEY`
-- `RESEND_API_KEY`
-- `RESEND_FROM_EMAIL` (must be a verified sender/domain in Resend; Resend's onboarding sender is suitable only for its documented test limitations)
+- `OTP_EMAIL_PROVIDER=smtp`
+- `SMTP_HOST=smtp.gmail.com`
+- `SMTP_PORT=587` (or 465)
+- `SMTP_EMAIL`
+- `SMTP_APP_PASSWORD`
 - `OTP_PEPPER` (random high-entropy secret, 32+ bytes)
-- `SESSION_SIGNING_KEY` (independent random high-entropy secret, 32+ bytes)
-- `CORS_ORIGINS` (include the exact production frontend origin)
-- `SESSION_TTL_DAYS` (optional; defaults to 30)
+- `SESSION_SIGNING_KEY` (different random high-entropy secret, 32+ bytes)
+- `CORS_ORIGINS` (exact frontend origin)
 
-Frontend build variable: `VITE_API_BASE_URL` pointing at the backend. Never put service-role, Resend or signing secrets in a Vite variable.
+Optional:
+- `LLM_BASE_URL` (default OpenAI-compatible endpoint)
+- `LLM_MODEL` (default `gpt-4o-mini`)
+- `SESSION_TTL_DAYS` (default 30)
+- `IDEMPOTENCY_LEASE_SECONDS` (default 120)
+- `SMTP_FROM_NAME` (default `SATYAM AI`)
+- `RESEND_API_KEY` and `RESEND_FROM_EMAIL` (only when provider is Resend)
+
+Frontend build variable: `VITE_API_BASE_URL` points to the backend and belongs on the frontend build environment. Never put backend secrets in any `VITE_*` variable. Do not configure `DATABASE_URL`, `SESSION_SECRET`, or `JWT_SECRET`; this implementation does not read them.
 
 ## Database migration
 
-`migrations/20261231_custom_otp_auth.sql` creates private OTP and session tables and a row-locking single-use consume function. It has NOT been applied to any live database. Apply it only after explicit approval and a reviewed backup/rollback plan. The function is executable only by service_role; tables have RLS enabled and no anon/authenticated grants.
+`migrations/20261231_custom_otp_auth.sql` creates `public.users`, `public.otp_codes`, and `public.sessions`, adds the atomic single-use OTP function, and repoints existing public user foreign keys to `public.users`. It includes a one-time import of existing account IDs/emails from `auth.users` solely to preserve current game data; no runtime login/signup path uses `auth.users`. The migration has NOT been applied to any live database. Review the SQL, backup and rollback plan before applying it.
 
-Existing starter-profile triggers on `auth.users` remain the source of initial profile/preferences rows. The Admin API is used only after OTP verification to preserve canonical UUIDs. No password, Supabase OTP, Supabase verifyOtp, or magic-link method is called.
-
-## Data/RLS boundary
-
-The current backend uses the service-role client for server-side profile/preferences reads. Therefore browser RLS does not run on those backend queries; authorization must be enforced by deriving `user_id` exclusively from the verified SATYAM session and filtering every query by that UUID. Never accept a user_id from the request body. Do not expose the service-role key. Direct browser Supabase queries must not be added unless a supported custom JWT/third-party auth integration is separately designed and reviewed.
+RLS is enabled on the three private auth tables and anon/authenticated grants are revoked. The service-role client bypasses RLS, so every protected backend query must derive `user_id` from the verified SATYAM session and scope the query to that UUID. Do not accept a client-supplied user ID. Existing public RLS policies based on `auth.uid()` do not authenticate the custom cookie; the browser must not query user-owned tables directly. Access them only through backend routes that enforce SATYAM session ownership.
 
 ## Local run
 
@@ -49,4 +68,4 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 
 ## Existing chat persistence
 
-The existing chat streaming implementation has an older persisted-chat contract and remains separately governed. The custom auth change does not change the chat persistence model or apply any database migrations.
+The existing chat streaming implementation has an older persisted-chat contract and remains separately governed. This auth change does not alter chat persistence.
