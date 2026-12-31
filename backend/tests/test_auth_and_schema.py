@@ -1,10 +1,14 @@
 from uuid import uuid4
 import pytest
-from fastapi import HTTPException
+from fastapi import HTTPException, Request
+import inspect
 from app import core
 from app import auth_service
 from app.schemas import ChatRequest
 from app.service import ChatService, digest
+
+def test_auth_dependency_uses_request_cookie_not_query_parameter():
+    assert inspect.signature(core.require_user).parameters["request"].annotation is Request
 
 def test_missing_sat_auth_cookie_is_rejected(monkeypatch):
     class Request:
