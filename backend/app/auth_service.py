@@ -1,10 +1,9 @@
-import hashlib, hmac, secrets, uuid
+import hashlib, secrets, uuid
 from datetime import datetime, timedelta, timezone
 import jwt
 import httpx
 from fastapi import HTTPException, Request, Response
 from supabase import create_client
-from supabase.lib.client_options import SyncClientOptions
 from gotrue.types import AdminUserAttributes
 from app.core.config import settings
 
@@ -26,7 +25,6 @@ def _otp_digest(code: str, salt: str) -> str:
 
 async def send_otp(email: str, request: Request):
     s = settings()
-    email = email.strip().lower()
     now = _now()
     db = _admin()
     existing = db.table("satyam_email_otps").select("created_at").eq("email", email).maybe_single().execute().data
@@ -45,11 +43,15 @@ async def send_otp(email: str, request: Request):
         "expires_at": expires.isoformat(), "attempts": 0, "consumed_at": None,
         "created_at": now.isoformat(), "request_ip": request.client.host if request.client else None
     }, on_conflict="email").execute()
-    async with httpx.AsyncClient(timeout=15) as client:
-        response = await client.post("https://api.resend.com/emails",
-            headers={"Authorization": f"Bearer {s.resend_api_key}", "Content-Type": "application/json"},
-            json={"from": s.resend_from_email, "to": [email], "subject": "Your SATYAM AI sign-in code",
-                  "text": f"Your SATYAM AI verification code is {code}. It expires in 10 minutes. If you did not request this, ignore this email."})
+    try:
+        async with httpx.AsyncClient(timeout=15) as client:
+            response = await client.post("https://api.resend.com/emails",
+                headers={"Authorization": f"Bearer {s.resend_api_key}", "Content-Type": "application/json"},
+                json={"from": s.resend_from_email, "to": [email], "subject": "Your SATYAM AI sign-in code",
+                      "text": f"Your SATYAM AI verification code is {code}. It expires in 10 minutes. If you did not request this, ignore this email."})
+    except httpx.HTTPError as exc:
+        db.table("satyam_email_otps").delete().eq("email", email).execute()
+        raise HTTPException(502, "Email delivery failed. Please try again later.") from exc
     if response.status_code >= 400:
         db.table("satyam_email_otps").delete().eq("email", email).execute()
         raise HTTPException(502, "Email delivery failed. Please try again later.")
@@ -57,7 +59,7 @@ async def send_otp(email: str, request: Request):
 
 def verify_otp(email: str, code: str):
     db = _admin()
-    row = db.table("satyam_email_otps").select("code_salt,code_hash,expires_at,attempts,consumed_at").eq("email", email).maybe_single().execute().data
+    row = db.table("satyam_email_otps").select("code_salt,expires_at,attempts,consumed_at").eq("email", email).maybe_single().execute().data
     if not row or row.get("consumed_at"):
         raise HTTPException(400, "Code is invalid, expired, or already used.")
     if int(row.get("attempts") or 0) >= MAX_ATTEMPTS:
@@ -66,8 +68,6 @@ def verify_otp(email: str, code: str):
     if expiry <= _now():
         raise HTTPException(400, "Code is invalid, expired, or already used.")
     candidate = _otp_digest(code, row["code_salt"])
-    # A database RPC locks the OTP row, increments failed attempts, and consumes
-    # a successful code in one transaction to prevent concurrent replay.
     result = db.rpc("consume_satyam_email_otp", {
         "p_email": email, "p_candidate_hash": candidate
     }).execute().data
@@ -81,7 +81,7 @@ def verify_otp(email: str, code: str):
     page = 1
     while user is None:
         listed = admin.auth.admin.list_users(page=page, per_page=1000)
-        users = getattr(listed, "users", []) or []
+        users = listed if isinstance(listed, list) else (getattr(listed, "users", []) or [])
         user = next((item for item in users if (item.email or "").lower() == email), None)
         if user or len(users) < 1000:
             break
