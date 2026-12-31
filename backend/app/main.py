@@ -3,7 +3,7 @@ import re
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
-from app.auth_service import COOKIE_NAME, issue_session, logout as logout_session, send_otp, verify_otp
+from app.auth_service import issue_session, logout as logout_session, send_otp, verify_otp
 from app.core import require_user, settings
 from app.db import db
 from app.provider import close_provider_client, stream_completion
@@ -28,11 +28,11 @@ def health():
     return {"status": "ok", "service": "satyam-ai-backend"}
 
 def sse(event: str, payload: dict):
-    return f"event: {event}\\ndata: {json.dumps(payload, ensure_ascii=False)}\\n\\n"
+    return f"event: {event}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
 
 def valid_email(value: str):
     email = str(value or "").strip().lower()
-    if len(email) > 254 or not re.fullmatch(r"[^\\s@]+@[^\\s@]+\\.[^\\s@]+", email):
+    if len(email) > 254 or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
         raise HTTPException(422, "Enter a valid email address.")
     return email
 
@@ -48,8 +48,7 @@ def auth_verify_otp(body: dict, response: Response):
     if not re.fullmatch(r"[0-9]{6}", code):
         raise HTTPException(422, "Enter the 6-digit code from your email.")
     user_id, verified_email = verify_otp(email, code)
-    result = issue_session(user_id, verified_email, response)
-    return result
+    return issue_session(user_id, verified_email, response)
 
 @app.get("/api/auth/me")
 def auth_me(identity: dict = Depends(require_user)):
@@ -79,7 +78,7 @@ async def chat_stream(
             async for delta in stream_completion(body.message, body.response_style, provider_key, body.attachments):
                 yield sse("delta", {"type": "delta", "delta": delta})
             yield sse("done", {"type": "done"})
-            yield "data: [DONE]\\n\\n"
+            yield "data: [DONE]\n\n"
         except Exception:
             yield sse("error", {"type": "error", "message": "Generation failed. Please try again."})
 
