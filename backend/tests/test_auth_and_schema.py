@@ -2,7 +2,7 @@ from uuid import uuid4
 import pytest
 from fastapi import HTTPException
 from app import core
-from app.core import auth
+from app import auth_service
 from app.schemas import ChatRequest
 from app.service import ChatService, digest
 
@@ -16,7 +16,7 @@ def test_missing_sat_auth_cookie_is_rejected(monkeypatch):
 def test_identity_is_derived_from_verified_satyam_session(monkeypatch):
     class Request:
         cookies = {"satyam_session": "signed-session"}
-    monkeypatch.setattr(auth, "current_user", lambda request: {"user_id": "verified-user-id", "email": "user@example.com"})
+    monkeypatch.setattr(auth_service, "current_user", lambda request: {"user_id": "verified-user-id", "email": "user@example.com"})
     assert core.require_user(Request()) == {"user_id": "verified-user-id", "email": "user@example.com"}
 
 def test_body_user_id_is_not_a_chat_schema_field():
