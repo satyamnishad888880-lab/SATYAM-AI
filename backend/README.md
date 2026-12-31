@@ -1,51 +1,52 @@
 # SATYAM AI FastAPI backend
 
-Python 3.11+ starter matching the React client's `POST /api/v1/chat/stream` SSE contract.
+## Custom SATYAM AI authentication
 
-## Local run (from repository root)
+Email OTP and sessions are owned by this backend. Supabase Auth is not used to send OTPs, verify OTPs, create browser sessions, or redirect users. The backend uses the Supabase Admin API only to create/find the canonical `auth.users` UUID after a valid OTP. This preserves existing foreign keys and signup triggers.
 
-```bash
+- `POST /api/auth/send-otp`: creates a cryptographically random 6-digit code, stores a salted + peppered SHA-256 digest, and sends the code through Resend.
+- `POST /api/auth/verify-otp`: atomically consumes the code, resolves or creates the `auth.users` registry row, then issues a SATYAM-signed HttpOnly cookie.
+- `GET /api/auth/me`: validates the SATYAM session and returns the account, profile and preferences.
+- `POST /api/auth/logout`: revokes the session and clears the cookie.
+- `POST /api/v1/chat/stream`: accepts the same SATYAM HttpOnly cookie; it no longer verifies Supabase Auth bearer tokens.
+
+The browser never receives the session signing key, OTP pepper, service-role key, or Resend key. The session cookie is Secure, HttpOnly and SameSite=Lax. Frontend requests use `credentials: include`; there is no emailRedirectTo, callback URL, magic-link or Supabase Auth session.
+
+## Required backend environment
+
+- `SUPABASE_URL`
+- `SUPABASE_SERVICE_ROLE_KEY` (backend only; used for auth.users registry and protected server-side data queries)
+- `LLM_API_KEY`
+- `RESEND_API_KEY`
+- `RESEND_FROM_EMAIL` (must be a verified sender/domain in Resend; Resend's onboarding sender is suitable only for its documented test limitations)
+- `OTP_PEPPER` (random high-entropy secret, 32+ bytes)
+- `SESSION_SIGNING_KEY` (independent random high-entropy secret, 32+ bytes)
+- `CORS_ORIGINS` (include the exact production frontend origin)
+- `SESSION_TTL_DAYS` (optional; defaults to 30)
+
+Frontend build variable: `VITE_API_BASE_URL` pointing at the backend. Never put service-role, Resend or signing secrets in a Vite variable.
+
+## Database migration
+
+`migrations/20261231_custom_otp_auth.sql` creates private OTP and session tables and a row-locking single-use consume function. It has NOT been applied to any live database. Apply it only after explicit approval and a reviewed backup/rollback plan. The function is executable only by service_role; tables have RLS enabled and no anon/authenticated grants.
+
+Existing starter-profile triggers on `auth.users` remain the source of initial profile/preferences rows. The Admin API is used only after OTP verification to preserve canonical UUIDs. No password, Supabase OTP, Supabase verifyOtp, or magic-link method is called.
+
+## Data/RLS boundary
+
+The current backend uses the service-role client for server-side profile/preferences reads. Therefore browser RLS does not run on those backend queries; authorization must be enforced by deriving `user_id` exclusively from the verified SATYAM session and filtering every query by that UUID. Never accept a user_id from the request body. Do not expose the service-role key. Direct browser Supabase queries must not be added unless a supported custom JWT/third-party auth integration is separately designed and reviewed.
+
+## Local run
+
+Python 3.11+:
+```sh
 cd backend
 python -m venv .venv
 source .venv/bin/activate
-# Windows PowerShell: .venv\\Scripts\\Activate.ps1
 pip install -r requirements.txt
-cp .env.example .env
-# Edit .env with Supabase and LLM provider values.
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-Health: http://localhost:8000/health  
-API docs: http://localhost:8000/docs
+## Existing chat persistence
 
-Set `VITE_API_BASE_URL=http://localhost:8000` in the frontend environment and restart Vite.
-
-## Database migration prerequisite
-
-Before deploying this backend revision, apply `backend/migrations/20261225_complete_chat_request.sql` to the same Supabase project. It creates a service-role-only PostgreSQL function that validates and locks the active lease, inserts the assistant message, and marks the idempotency record completed in one transaction. If a worker's lease was reclaimed, the function raises before inserting the assistant message. The transaction lock also serializes completion against a concurrent lease reclaim.
-
-## Security and idempotency
-
-- `app/core/auth.py` verifies the bearer token with Supabase Auth and derives the user ID only from the verified user object. Request-body `user_id` is not part of the schema and is never used.
-- `app/core/config.py` contains backend settings. Service-role credentials are backend-only; never place them in a `VITE_*` variable.
-- A conversation is created for the verified user if it does not exist; an existing conversation owned by someone else is returned as not found.
-- Idempotency is scoped by `(user_id, key)`. A different payload hash returns HTTP 409. A live processing lease returns HTTP 409. Expired processing records and failed records can be reclaimed with compare-and-swap on the old `created_at`.
-- Completion is delegated to the transactional `complete_chat_request` function. The database checks the exact lease token and performs assistant-message insertion plus idempotency completion atomically, preventing stale workers from leaving orphan assistant messages.
-- Lease duration defaults to 120 seconds (`IDEMPOTENCY_LEASE_SECONDS`). Before production, add lease heartbeats for long generations and database-backed concurrent-worker integration tests.
-- Attachments are deliberately rejected until an authenticated upload/storage contract exists.
-
-## Stale-worker fencing smoke checklist
-
-Run this against a non-production Supabase project after applying the migration:
-
-1. Worker A claims an idempotency key and records lease token A.
-2. Let A's lease expire; worker B reclaims the same key and records lease token B.
-3. Ask worker A to complete using token A. The RPC must fail, no assistant message containing A's late answer may be inserted, and B's processing lease must remain unchanged.
-4. Ask worker B to complete using token B. Exactly one assistant message should be inserted and the idempotency row should become `completed` with that message ID as `response_ref`.
-5. Retry B's same request/key. The saved response should replay without a second assistant message.
-
-The pytest unit test verifies that the backend routes completion through the atomic RPC and performs no separate message insert when the lease is stale. The database concurrency steps above still require execution against Supabase; they are not claimed as passed by the unit test.
-
-## Current limitations
-
-This is a starter, not production-hardened. Provider retries, rate limiting, usage quotas, disconnect cancellation, lease heartbeat, structured observability, and full integration tests remain future work. A worker crash is recoverable after the lease expires; it is not immediately resumed.
+The existing chat streaming implementation has an older persisted-chat contract and remains separately governed. The custom auth change does not change the chat persistence model or apply any database migrations.
