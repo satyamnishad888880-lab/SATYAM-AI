@@ -1,7 +1,7 @@
 import { errorFromResponse, toApiError } from "./errors.js";
 import { recordSafeFailure } from "./startupDiagnostics.js";
 
-const API_BASE = (import.meta.env.VITE_API_BASE_URL || "").replace(/\\/$/, "");
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
 
 export async function getAccessToken() {
   // SATYAM session cookie is HttpOnly and intentionally unavailable to JavaScript.
@@ -63,12 +63,12 @@ export async function* streamChat({
   const parseBlock = block => {
     let eventName = "message";
     const data = [];
-    for (const line of block.split(/\\r?\\n/)) {
+    for (const line of block.split(/\r?\n/)) {
       if (line.startsWith("event:")) eventName = line.slice(6).trim();
       else if (line.startsWith("data:")) data.push(line.slice(5).trimStart());
     }
     if (!data.length) return null;
-    const raw = data.join("\\n");
+    const raw = data.join("\n");
     if (raw === "[DONE]") return { type: "message_complete" };
     try { const parsed = JSON.parse(raw); return { ...parsed, type: parsed.type || eventName }; }
     catch { return { type: eventName, delta: raw }; }
@@ -78,9 +78,9 @@ export async function* streamChat({
       const { value, done } = await reader.read();
       buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
       let boundary;
-      while ((boundary = buffer.search(/\\r?\\n\\r?\\n/)) !== -1) {
+      while ((boundary = buffer.search(/\r?\n\r?\n/)) !== -1) {
         const block = buffer.slice(0, boundary);
-        const separator = buffer.slice(boundary).match(/^\\r?\\n\\r?\\n/)[0];
+        const separator = buffer.slice(boundary).match(/^\r?\n\r?\n/)[0];
         buffer = buffer.slice(boundary + separator.length);
         const event = parseBlock(block);
         if (event) {
