@@ -4,7 +4,7 @@ import jwt
 import httpx
 from fastapi import HTTPException, Request, Response
 from supabase import create_client
-from gotrue.types import AdminUserAttributes
+from supabase_auth.types import AdminUserAttributes
 from app.core.config import settings
 
 COOKIE_NAME = "satyam_session"
