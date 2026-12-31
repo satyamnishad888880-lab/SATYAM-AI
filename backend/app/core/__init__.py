@@ -1,4 +1,8 @@
-from app.core.auth import auth_client, require_user
 from app.core.config import settings
 
-__all__ = ["auth_client", "require_user", "settings"]
+def require_user(request):
+    # Lazy import avoids a package initialization cycle with auth_service.
+    from app.auth_service import current_user
+    return current_user(request)
+
+__all__ = ["require_user", "settings"]
