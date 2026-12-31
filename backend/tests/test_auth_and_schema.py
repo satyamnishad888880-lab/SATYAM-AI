@@ -1,58 +1,35 @@
 from uuid import uuid4
-
 import pytest
 from fastapi import HTTPException
-from fastapi.security import HTTPAuthorizationCredentials
-
 from app import core
 from app.core import auth
 from app.schemas import ChatRequest
 from app.service import ChatService, digest
 
-
-def test_missing_bearer_is_rejected():
+def test_missing_sat_auth_cookie_is_rejected(monkeypatch):
+    class Request:
+        cookies = {}
     with pytest.raises(HTTPException) as error:
-        core.require_user(None)
+        core.require_user(Request())
     assert error.value.status_code == 401
 
-
-def test_identity_is_derived_from_verified_supabase_user(monkeypatch):
-    class Auth:
-        def get_user(self, token):
-            assert token == "verified-token"
-
-            class User:
-                id = "verified-user-id"
-
-            class Response:
-                user = User()
-
-            return Response()
-
-    class Client:
-        auth = Auth()
-
-    monkeypatch.setattr(auth, "auth_client", lambda: Client())
-    credentials = HTTPAuthorizationCredentials(
-        scheme="Bearer", credentials="verified-token"
-    )
-    assert core.require_user(credentials) == {"user_id": "verified-user-id"}
-
+def test_identity_is_derived_from_verified_satyam_session(monkeypatch):
+    class Request:
+        cookies = {"satyam_session": "signed-session"}
+    monkeypatch.setattr(auth, "current_user", lambda request: {"user_id": "verified-user-id", "email": "user@example.com"})
+    assert core.require_user(Request()) == {"user_id": "verified-user-id", "email": "user@example.com"}
 
 def test_body_user_id_is_not_a_chat_schema_field():
     payload = ChatRequest.model_validate({
-        "conversation_id": str(uuid4()),
-        "message": "Namaste",
+        "conversation_id": str(uuid4()), "message": "Namaste",
         "user_id": "attacker-controlled-id",
     })
     assert not hasattr(payload, "user_id")
     assert payload.response_style == "adaptive"
 
-
 def test_optional_response_style_is_validated():
     payload = ChatRequest.model_validate({
-        "conversation_id": str(uuid4()),
-        "message": "Explain this simply",
+        "conversation_id": str(uuid4()), "message": "Explain this simply",
         "response_style": "concise",
     })
     assert payload.response_style == "concise"
@@ -61,54 +38,32 @@ def test_optional_response_style_is_validated():
         assert styled.response_style == style
     with pytest.raises(Exception):
         ChatRequest.model_validate({
-            "conversation_id": str(uuid4()),
-            "message": "Hello",
+            "conversation_id": str(uuid4()), "message": "Hello",
             "response_style": "invented",
         })
-
 
 def test_request_hash_is_stable():
     conversation_id = uuid4()
     assert digest(conversation_id, "hello") == digest(conversation_id, "hello")
     assert digest(conversation_id, "hello") != digest(conversation_id, "different")
 
-
 def test_stale_worker_cannot_write_or_complete_after_lease_reclaim():
     class RpcCall:
-        def __init__(self, result):
-            self.result = result
-
         def execute(self):
-            return self.result
-
-    class Result:
-        data = None
-
+            class Result:
+                data = None
+            return Result()
     class Client:
-        def __init__(self):
-            self.rpc_calls = []
-
+        def __init__(self): self.rpc_calls = []
         def rpc(self, name, params):
             self.rpc_calls.append((name, params))
-            # The SQL function returns no response ID when the lease token
-            # no longer matches; it performs no message insert or completion.
-            return RpcCall(Result())
-
+            return RpcCall()
         def table(self, name):
             raise AssertionError("Stale completion must not write via table().insert()")
-
     service = ChatService.__new__(ChatService)
     service.client = Client()
-
     with pytest.raises(RuntimeError, match="Lease expired"):
-        service.complete(
-            user_id="verified-user-id",
-            key="same-request",
-            lease="2026-12-25T00:00:00+00:00",
-            conversation_id=uuid4(),
-            answer="late answer from stale worker",
-        )
-
+        service.complete("verified-user-id", "same-request", "2026-12-25T00:00:00+00:00", uuid4(), "late answer")
     assert len(service.client.rpc_calls) == 1
     rpc_name, params = service.client.rpc_calls[0]
     assert rpc_name == "complete_chat_request"
