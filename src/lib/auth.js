@@ -1,4 +1,4 @@
-const API_BASE = (import.meta.env.VITE_API_BASE_URL || "").replace(/\\/$/, "");
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
 const listeners = new Set();
 let currentSession = null;
 
@@ -27,7 +27,7 @@ function emit(event, session = currentSession) {
 }
 function normalizeEmail(email) {
   const value = String(email || "").trim().toLowerCase();
-  if (!value || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(value)) {
+  if (!value || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
     throw new Error("Enter a valid email address.");
   }
   return value;
