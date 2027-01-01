@@ -12,13 +12,13 @@ create table if not exists public.users (
 );
 alter table public.users alter column email_verified_at drop not null;
 
-do $
+do $$
 begin
   if not exists (select 1 from public.world_floors where floor_number = 1) then
     raise exception 'Required default world floor 1 is missing; aborting user provisioning migration';
   end if;
 end;
-$;
+$$;
 
 -- Install canonical provisioning before importing legacy users, so imported and
 -- future SATYAM users receive the same idempotent baseline rows.
@@ -27,7 +27,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = pg_catalog, pg_temp
-as $
+as $$
 declare
   v_base_name text;
   v_username text;
@@ -210,7 +210,7 @@ begin
     raise exception 'Expected exactly 21 CASCADE auth.users FKs before repoint';
   end if;
 end;
-$;
+$$;
 
 -- Repoint each FK while asserting the original delete/update/match and
 -- deferrability semantics survive. In particular, player_guilds.leader_id
@@ -259,7 +259,7 @@ begin
 end;
 $$;
 
-do $
+do $$
 begin
   if exists (
     select 1 from pg_catalog.pg_constraint
@@ -270,7 +270,7 @@ begin
     raise exception 'At least one public FK still references auth.users after repoint';
   end if;
 end;
-$;
+$$;
 
 -- Backfill any public.users rows that existed before this migration. Every
 -- insert is idempotent and preserves existing profile/game state.
