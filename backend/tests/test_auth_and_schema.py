@@ -157,3 +157,49 @@ def test_verify_session_accepts_only_live_unrevoked_db_row(monkeypatch):
     }, "test-session-key-long-enough-for-hs256", algorithm="HS256")
     identity = auth_service.verify_session(token)
     assert identity == VerifiedSession("verified-user-id", "user@example.com", "session-123")
+
+
+
+def test_repeat_verified_signup_resolves_to_same_canonical_uuid(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    stable_id = str(uuid4())
+    upserts = []
+
+    class Query:
+        def __init__(self, table):
+            self.table_name = table
+            self.values = None
+            self.conflict = None
+        def select(self, *_): return self
+        def eq(self, *_): return self
+        def maybe_single(self): return self
+        def single(self): return self
+        def upsert(self, values, on_conflict=None):
+            self.values = values
+            self.conflict = on_conflict
+            upserts.append((self.table_name, values, on_conflict))
+            return self
+        def execute(self):
+            if self.table_name == "otp_codes":
+                return SimpleNamespace(data={
+                    "code_salt": "salt",
+                    "expires_at": (datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat(),
+                    "attempts": 0,
+                    "consumed_at": None,
+                })
+            return SimpleNamespace(data={"id": stable_id, "email": "user@example.com"})
+
+    class FakeDB:
+        def table(self, name): return Query(name)
+        def rpc(self, name, params):
+            assert name == "consume_satyam_otp_code"
+            return SimpleNamespace(execute=lambda: SimpleNamespace(data=[{"result": "verified"}]))
+
+    monkeypatch.setattr(auth_service, "_admin", lambda: FakeDB())
+    monkeypatch.setattr(auth_service, "_otp_digest", lambda code, salt: "candidate-hash")
+    first = auth_service.verify_otp("user@example.com", "123456")
+    second = auth_service.verify_otp("user@example.com", "654321")
+    assert first == second == (stable_id, "user@example.com")
+    assert len(upserts) == 2
+    assert all(item[0] == "users" and item[2] == "email" for item in upserts)

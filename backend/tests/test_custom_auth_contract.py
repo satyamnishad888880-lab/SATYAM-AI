@@ -42,7 +42,8 @@ def test_privilege_cleanup_revokes_only_requested_capabilities_and_preserves_gam
     for table in ("character_slots", "creator_profiles", "game_notices", "help_reports"):
         assert f"public.{table}" in sql
     assert "from anon, authenticated" in sql
-    assert "select on game_notices" not in sql
+    assert "revoke select" not in sql
+    assert "grant select" not in sql
     assert "no revoke/grant for select on game_notices" in sql
 
 

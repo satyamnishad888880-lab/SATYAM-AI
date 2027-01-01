@@ -104,23 +104,6 @@ begin
 end;
 $$;
 
--- Backfill any public.users rows that existed before this migration. Every
--- insert is idempotent and preserves existing profile/game state.
-insert into public.player_profiles (user_id)
-select id from public.users on conflict (user_id) do nothing;
-insert into public.player_preferences (user_id)
-select id from public.users on conflict (user_id) do nothing;
-insert into public.player_currencies (user_id, coins, diamonds)
-select id, 6000, 0 from public.users on conflict (user_id) do nothing;
-insert into public.player_progress (user_id)
-select id from public.users on conflict (user_id) do nothing;
-insert into public.player_houses (user_id)
-select id from public.users on conflict (user_id) do nothing;
-insert into public.player_characters (user_id, character_name)
-select id, 'Adventurer' from public.users on conflict (user_id) do nothing;
-insert into public.player_floor_progress (user_id, floor_number)
-select id, 1 from public.users on conflict (user_id) do nothing;
-
 create table if not exists public.otp_codes (
     email text primary key,
     code_salt text not null,
@@ -231,7 +214,7 @@ begin
 end;
 $$;
 
-do $$
+do $
 begin
   if exists (
     select 1 from pg_catalog.pg_constraint
@@ -242,7 +225,24 @@ begin
     raise exception 'At least one public FK still references auth.users after repoint';
   end if;
 end;
-$$;
+$;
+
+-- Backfill any public.users rows that existed before this migration. Every
+-- insert is idempotent and preserves existing profile/game state.
+insert into public.player_profiles (user_id)
+select id from public.users on conflict (user_id) do nothing;
+insert into public.player_preferences (user_id)
+select id from public.users on conflict (user_id) do nothing;
+insert into public.player_currencies (user_id, coins, diamonds)
+select id, 6000, 0 from public.users on conflict (user_id) do nothing;
+insert into public.player_progress (user_id)
+select id from public.users on conflict (user_id) do nothing;
+insert into public.player_houses (user_id)
+select id from public.users on conflict (user_id) do nothing;
+insert into public.player_characters (user_id, character_name)
+select id, 'Adventurer' from public.users on conflict (user_id) do nothing;
+insert into public.player_floor_progress (user_id, floor_number)
+select id, 1 from public.users on conflict (user_id) do nothing;
 
 -- Retire the five legacy Supabase Auth signup hooks. The custom SATYAM users
 -- trigger above is now the single canonical provisioning path. Functions are
