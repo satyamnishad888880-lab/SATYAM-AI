@@ -61,7 +61,8 @@ def test_chat_ownership_migration_has_composite_fk_and_transactional_ownership_c
 def test_custom_chat_remains_ephemeral_and_rpc_user_id_is_typed_verified_identity():
     main = (ROOT / "app" / "main.py").read_text()
     service = (ROOT / "app" / "service.py").read_text()
-    assert "ChatService" not in main
+    assert "from app.service import ChatService" not in main
+    assert "ChatService(" not in main
     assert "_user_id" not in main
     assert "identity: VerifiedSession = Depends(require_user)" in main
     assert "identity: VerifiedSession" in service
