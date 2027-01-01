@@ -35,4 +35,4 @@ jobs:
 
       - name: Run read-only backend tests
         working-directory: backend
-        run: pytest -q || true
+        run: pytest -q
