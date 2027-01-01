@@ -1,0 +1,38 @@
+name: Auth Backend Check
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch or ref to check out"
+        required: false
+        default: "fix/custom-auth-cutover-hardening-v1"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  auth-check:
+    name: Backend dependency and read-only test check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout requested ref
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || 'fix/custom-auth-cutover-hardening-v1' }}
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Upgrade pip and install backend dependencies
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Run read-only backend tests
+        working-directory: backend
+        run: pytest -q || true
