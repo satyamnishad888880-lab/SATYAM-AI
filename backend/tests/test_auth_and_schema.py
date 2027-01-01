@@ -203,3 +203,11 @@ def test_repeat_verified_signup_resolves_to_same_canonical_uuid(monkeypatch):
     assert first == second == (stable_id, "user@example.com")
     assert len(upserts) == 2
     assert all(item[0] == "users" and item[2] == "email" for item in upserts)
+
+
+
+def test_invalid_signed_session_token_is_rejected(monkeypatch):
+    monkeypatch.setattr(auth_service, "settings", lambda: SimpleNamespace(session_signing_key="test-session-key-long-enough-for-hs256"))
+    with pytest.raises(HTTPException) as error:
+        auth_service.verify_session("not-a-valid-jwt")
+    assert error.value.status_code == 401

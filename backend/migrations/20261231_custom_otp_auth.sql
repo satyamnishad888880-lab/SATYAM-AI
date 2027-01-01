@@ -19,10 +19,16 @@ returns trigger
 language plpgsql
 security definer
 set search_path = pg_catalog, pg_temp
-as $$
+as $
+declare
+  v_name text;
 begin
-  insert into public.player_profiles (user_id)
-  values (new.id) on conflict (user_id) do nothing;
+  v_name := left(coalesce(nullif(split_part(new.email, '@', 1), ''), 'Adventurer'), 32);
+
+  -- Match the legacy canonical profile initializer: username and display_name
+  -- are populated from the email prefix rather than relying on nullable defaults.
+  insert into public.player_profiles (user_id, username, display_name)
+  values (new.id, v_name, v_name) on conflict (user_id) do nothing;
 
   insert into public.player_preferences (user_id)
   values (new.id) on conflict (user_id) do nothing;
