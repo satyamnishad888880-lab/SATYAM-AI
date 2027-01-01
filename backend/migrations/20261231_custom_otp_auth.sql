@@ -37,7 +37,7 @@ begin
   -- username is UNIQUE; append a UUID-derived suffix to avoid collisions for
   -- different email domains sharing the same local-part.
   v_base_name := left(v_display_name, 23);
-  v_username := v_base_name || '_' || left(replace(new.id::text, '-', ''), 8);
+  v_username := v_base_name || '_' || replace(new.id::text, '-', '');
 
   insert into public.player_profiles (user_id, username, display_name)
   values (new.id, v_username, v_display_name) on conflict (user_id) do nothing;

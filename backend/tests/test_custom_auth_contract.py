@@ -33,7 +33,7 @@ def test_otp_migration_has_conflict_preflight_and_canonical_idempotent_provision
     assert "drop trigger if exists on_auth_user_created" in sql
     assert "player_profiles (user_id, username, display_name)" in sql
     assert "username is unique" in sql
-    assert "replace(new.id::text" in sql
+    assert "v_username := v_base_name || '_' || replace(new.id::text, '-', '')" in sql
     assert "on conflict (user_id, floor_number) do nothing" in sql
     assert "required default world floor 1 is missing" in sql
     for table in ("player_profiles", "player_preferences", "player_currencies",
