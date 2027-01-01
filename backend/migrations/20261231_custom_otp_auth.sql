@@ -12,6 +12,14 @@ create table if not exists public.users (
 );
 alter table public.users alter column email_verified_at drop not null;
 
+do $
+begin
+  if not exists (select 1 from public.world_floors where floor_number = 1) then
+    raise exception 'Required default world floor 1 is missing; aborting user provisioning migration';
+  end if;
+end;
+$;
+
 -- Install canonical provisioning before importing legacy users, so imported and
 -- future SATYAM users receive the same idempotent baseline rows.
 create or replace function public.provision_satyam_user_defaults()
@@ -53,7 +61,7 @@ begin
 
   -- Keep the existing first-floor default used by the legacy signup trigger.
   insert into public.player_floor_progress (user_id, floor_number)
-  values (new.id, 1) on conflict (user_id) do nothing;
+  values (new.id, 1) on conflict (user_id, floor_number) do nothing;
 
   -- creator_profiles is intentionally lazy/feature-triggered, not signup-mandatory.
   -- player_homes is a separate table and is not conflated with player_houses.
@@ -279,7 +287,7 @@ select id from public.users on conflict (user_id) do nothing;
 insert into public.player_characters (user_id, character_name)
 select id, 'Adventurer' from public.users on conflict (user_id) do nothing;
 insert into public.player_floor_progress (user_id, floor_number)
-select id, 1 from public.users on conflict (user_id) do nothing;
+select id, 1 from public.users on conflict (user_id, floor_number) do nothing;
 
 -- Retire the five legacy Supabase Auth signup hooks. The custom SATYAM users
 -- trigger above is now the single canonical provisioning path. Functions are
