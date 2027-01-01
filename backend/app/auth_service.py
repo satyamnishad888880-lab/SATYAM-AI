@@ -4,6 +4,7 @@ import secrets
 import smtplib
 import ssl
 import uuid
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
 from email.utils import formataddr
@@ -18,6 +19,14 @@ COOKIE_NAME = "satyam_session"
 OTP_TTL_MINUTES = 10
 MAX_ATTEMPTS = 5
 RESEND_COOLDOWN_SECONDS = 30
+
+
+@dataclass(frozen=True)
+class VerifiedSession:
+    """Identity returned only after JWT and live session-row validation."""
+    user_id: str
+    email: str | None
+    session_id: str
 
 
 def _now():
@@ -146,7 +155,8 @@ def verify_otp(email: str, code: str):
             raise HTTPException(429, "Too many attempts. Request a new code.")
         raise HTTPException(400, "Code is invalid, expired, or already used.")
 
-    # SATYAM-owned account registry. Supabase Auth Admin/OTP/session APIs are not used.
+    # Email uniqueness plus the guarded upsert makes repeat signup/login resolve
+    # to the same canonical UUID. The DB trigger provisions defaults only once.
     account = db.table("users").upsert(
         {"email": email, "email_verified_at": _now().isoformat()},
         on_conflict="email",
@@ -177,7 +187,7 @@ def issue_session(user_id: str, email: str, response: Response):
     return {"user": {"id": user_id, "email": email}, "expires_at": expires.isoformat()}
 
 
-def verify_session(token: str):
+def verify_session(token: str) -> VerifiedSession:
     s = settings()
     try:
         claims = jwt.decode(
@@ -191,13 +201,17 @@ def verify_session(token: str):
             "expires_at", _now().isoformat()
         ).maybe_single().execute().data
         if not row:
-            raise ValueError("revoked")
-        return {"user_id": user_id, "email": claims.get("email"), "session_id": sid}
+            raise ValueError("revoked or expired")
+        return VerifiedSession(
+            user_id=str(user_id),
+            email=claims.get("email"),
+            session_id=str(sid),
+        )
     except Exception as exc:
         raise HTTPException(401, "Session is invalid or expired.") from exc
 
 
-def current_user(request: Request):
+def current_user(request: Request) -> VerifiedSession:
     token = request.cookies.get(COOKIE_NAME)
     if not token:
         raise HTTPException(401, "Sign in to continue.")

@@ -3,7 +3,7 @@ import re
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
-from app.auth_service import issue_session, logout as logout_session, send_otp, verify_otp
+from app.auth_service import VerifiedSession, issue_session, logout as logout_session, send_otp, verify_otp
 from app.core import require_user, settings
 from app.db import db
 from app.provider import close_provider_client, stream_completion
@@ -51,12 +51,11 @@ def auth_verify_otp(body: dict, response: Response):
     return issue_session(user_id, verified_email, response)
 
 @app.get("/api/auth/me")
-def auth_me(identity: dict = Depends(require_user)):
+def auth_me(identity: VerifiedSession = Depends(require_user)):
     client = db()
-    user_id = identity["user_id"]
-    profile = client.table("player_profiles").select("*").eq("user_id", user_id).maybe_single().execute().data
-    preferences = client.table("player_preferences").select("*").eq("user_id", user_id).maybe_single().execute().data
-    return {"user": {"id": user_id, "email": identity.get("email")},
+    profile = client.table("player_profiles").select("*").eq("user_id", identity.user_id).maybe_single().execute().data
+    preferences = client.table("player_preferences").select("*").eq("user_id", identity.user_id).maybe_single().execute().data
+    return {"user": {"id": identity.user_id, "email": identity.email},
             "profile": profile, "preferences": preferences}
 
 @app.post("/api/auth/logout")
@@ -67,11 +66,13 @@ def auth_logout(request: Request, response: Response):
 async def chat_stream(
     body: ChatRequest,
     provider_key: str | None = Header(default=None, alias="X-Satyam-Provider-Key"),
-    identity: dict = Depends(require_user),
+    identity: VerifiedSession = Depends(require_user),
 ):
     if provider_key is not None and (not provider_key.strip() or len(provider_key) > 4096):
         raise HTTPException(400, "Invalid provider key header")
-    _user_id = identity["user_id"]
+
+    # Chat intentionally remains ephemeral: do not call ChatService or persist
+    # messages here. The verified identity dependency gates access to this route.
 
     async def events():
         try:

@@ -2,6 +2,7 @@ import hashlib, json
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 from fastapi import HTTPException
+from app.auth_service import VerifiedSession
 from app.core import settings
 from app.db import db
 
@@ -28,7 +29,6 @@ class ChatService:
         try:
             q.insert({"id": str(conversation_id), "user_id": user_id, "title": None}).execute()
         except Exception:
-            # Concurrent create: re-read and accept only if the verified owner matches.
             found = q.select("id,user_id").eq("id", str(conversation_id)).maybe_single().execute().data
             if not found or found["user_id"] != user_id:
                 raise HTTPException(404, "Conversation not found")
@@ -56,8 +56,6 @@ class ChatService:
             old_time = current
         if row["status"] == "processing" and old_time > current - timedelta(seconds=self.lease_seconds):
             raise HTTPException(409, "Request is already processing; retry after its lease")
-        # CAS on prior created_at makes stale-lease reclamation single-winner.
-        # The new created_at is the lease token; completion is fenced by it.
         reclaimed = table.update({"status": "processing", "response_ref": None, "created_at": stamp(current)}) \
             .eq("user_id", user_id).eq("key", key).eq("request_hash", request_hash) \
             .eq("status", row["status"]).eq("created_at", row["created_at"]).select("key").execute()
@@ -77,12 +75,15 @@ class ChatService:
             raise HTTPException(409, "Saved response is unavailable")
         return row["content"]
 
-    def complete(self, user_id: str, key: str, lease: str, conversation_id: UUID, answer: str):
-        # One PostgreSQL transaction locks and validates the lease, inserts the
-        # assistant message, and marks the idempotency row completed. A reclaimed
-        # lease causes the RPC to fail before any assistant-message write occurs.
+    def complete(self, identity: VerifiedSession, key: str, lease: str, conversation_id: UUID, answer: str):
+        # This method is intentionally not called by the current /chat/stream
+        # route, which is ephemeral. Any future persistent caller must pass the
+        # VerifiedSession produced by require_user/verify_session, never a raw
+        # request-body user_id or an arbitrary string.
+        if not isinstance(identity, VerifiedSession):
+            raise HTTPException(401, "A verified SATYAM session is required")
         result = self.client.rpc("complete_chat_request", {
-            "p_user_id": user_id,
+            "p_user_id": identity.user_id,
             "p_key": key,
             "p_lease": lease,
             "p_conversation_id": str(conversation_id),
