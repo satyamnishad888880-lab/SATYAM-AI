@@ -1,51 +1,71 @@
 # SATYAM AI FastAPI backend
 
-Python 3.11+ starter matching the React client's `POST /api/v1/chat/stream` SSE contract.
+## SATYAM-owned email OTP and sessions
 
-## Local run (from repository root)
+SATYAM AI owns the email OTP flow, account registry and sessions. Runtime login/signup does not call Supabase Auth: no `signInWithOtp`, `verifyOtp`, Admin API, magic link, password auth, or Supabase Auth session. The backend uses Supabase Postgres through its server-only service-role client as a database transport; identity records live in `public.users`, codes in `public.otp_codes`, and sessions in `public.sessions`.
 
-```bash
+- `POST /api/auth/send-otp`: creates a cryptographically random 6-digit code, stores a salted + peppered SHA-256 digest, and sends it through the configured SMTP or Resend provider.
+- `POST /api/auth/verify-otp`: atomically consumes the code, upserts a SATYAM-owned user, then issues a SATYAM-signed HttpOnly cookie.
+- `GET /api/auth/me`: validates the SATYAM session and returns the account, profile and preferences.
+- `POST /api/auth/logout`: revokes the session and clears the cookie.
+- `POST /api/v1/chat/stream`: accepts the same SATYAM HttpOnly cookie; it does not verify Supabase Auth bearer tokens.
+
+The browser never receives the service-role key, OTP pepper, session signing key, SMTP App Password or Resend key. The session cookie is Secure, HttpOnly and SameSite=Lax. Frontend requests use `credentials: include`.
+
+## OTP email providers
+
+Gmail SMTP is the initial provider:
+- `OTP_EMAIL_PROVIDER=smtp`
+- `SMTP_HOST=smtp.gmail.com`
+- `SMTP_PORT=587` (STARTTLS) or `465` (implicit TLS)
+- `SMTP_EMAIL` is the business Gmail sender address
+- `SMTP_APP_PASSWORD` is the Google App Password, not the normal Gmail password
+- `SMTP_FROM_NAME=SATYAM AI`
+
+To switch later, set `OTP_EMAIL_PROVIDER=resend`, then configure `RESEND_API_KEY` and `RESEND_FROM_EMAIL` for a verified sender/domain. No frontend changes are required.
+
+## Required Render backend environment
+
+Required:
+- `SUPABASE_URL`
+- `SUPABASE_SERVICE_ROLE_KEY` (backend only; Postgres data transport and service-role access)
+- `LLM_API_KEY`
+- `OTP_EMAIL_PROVIDER=smtp`
+- `SMTP_HOST=smtp.gmail.com`
+- `SMTP_PORT=587` (or 465)
+- `SMTP_EMAIL`
+- `SMTP_APP_PASSWORD`
+- `OTP_PEPPER` (random high-entropy secret, 32+ bytes)
+- `SESSION_SIGNING_KEY` (different random high-entropy secret, 32+ bytes)
+- `CORS_ORIGINS` (exact frontend origin)
+
+Optional:
+- `LLM_BASE_URL` (default OpenAI-compatible endpoint)
+- `LLM_MODEL` (default `gpt-4o-mini`)
+- `SESSION_TTL_DAYS` (default 30)
+- `IDEMPOTENCY_LEASE_SECONDS` (default 120)
+- `SMTP_FROM_NAME` (default `SATYAM AI`)
+- `RESEND_API_KEY` and `RESEND_FROM_EMAIL` (only when provider is Resend)
+
+Frontend build variable: `VITE_API_BASE_URL` points to the backend and belongs on the frontend build environment. Never put backend secrets in any `VITE_*` variable. Do not configure `DATABASE_URL`, `SESSION_SECRET`, or `JWT_SECRET`; this implementation does not read them.
+
+## Database migration
+
+`migrations/20261231_custom_otp_auth.sql` creates `public.users`, `public.otp_codes`, and `public.sessions`, adds the atomic single-use OTP function, and repoints existing public user foreign keys to `public.users`. It includes a one-time import of existing account IDs/emails from `auth.users` solely to preserve current game data; no runtime login/signup path uses `auth.users`. The migration has NOT been applied to any live database. Review the SQL, backup and rollback plan before applying it.
+
+RLS is enabled on the three private auth tables and anon/authenticated grants are revoked. The service-role client bypasses RLS, so every protected backend query must derive `user_id` from the verified SATYAM session and scope the query to that UUID. Do not accept a client-supplied user ID. Existing public RLS policies based on `auth.uid()` do not authenticate the custom cookie; the browser must not query user-owned tables directly. Access them only through backend routes that enforce SATYAM session ownership.
+
+## Local run
+
+Python 3.11+:
+```sh
 cd backend
 python -m venv .venv
 source .venv/bin/activate
-# Windows PowerShell: .venv\\Scripts\\Activate.ps1
 pip install -r requirements.txt
-cp .env.example .env
-# Edit .env with Supabase and LLM provider values.
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-Health: http://localhost:8000/health  
-API docs: http://localhost:8000/docs
+## Existing chat persistence
 
-Set `VITE_API_BASE_URL=http://localhost:8000` in the frontend environment and restart Vite.
-
-## Database migration prerequisite
-
-Before deploying this backend revision, apply `backend/migrations/20261225_complete_chat_request.sql` to the same Supabase project. It creates a service-role-only PostgreSQL function that validates and locks the active lease, inserts the assistant message, and marks the idempotency record completed in one transaction. If a worker's lease was reclaimed, the function raises before inserting the assistant message. The transaction lock also serializes completion against a concurrent lease reclaim.
-
-## Security and idempotency
-
-- `app/core/auth.py` verifies the bearer token with Supabase Auth and derives the user ID only from the verified user object. Request-body `user_id` is not part of the schema and is never used.
-- `app/core/config.py` contains backend settings. Service-role credentials are backend-only; never place them in a `VITE_*` variable.
-- A conversation is created for the verified user if it does not exist; an existing conversation owned by someone else is returned as not found.
-- Idempotency is scoped by `(user_id, key)`. A different payload hash returns HTTP 409. A live processing lease returns HTTP 409. Expired processing records and failed records can be reclaimed with compare-and-swap on the old `created_at`.
-- Completion is delegated to the transactional `complete_chat_request` function. The database checks the exact lease token and performs assistant-message insertion plus idempotency completion atomically, preventing stale workers from leaving orphan assistant messages.
-- Lease duration defaults to 120 seconds (`IDEMPOTENCY_LEASE_SECONDS`). Before production, add lease heartbeats for long generations and database-backed concurrent-worker integration tests.
-- Attachments are deliberately rejected until an authenticated upload/storage contract exists.
-
-## Stale-worker fencing smoke checklist
-
-Run this against a non-production Supabase project after applying the migration:
-
-1. Worker A claims an idempotency key and records lease token A.
-2. Let A's lease expire; worker B reclaims the same key and records lease token B.
-3. Ask worker A to complete using token A. The RPC must fail, no assistant message containing A's late answer may be inserted, and B's processing lease must remain unchanged.
-4. Ask worker B to complete using token B. Exactly one assistant message should be inserted and the idempotency row should become `completed` with that message ID as `response_ref`.
-5. Retry B's same request/key. The saved response should replay without a second assistant message.
-
-The pytest unit test verifies that the backend routes completion through the atomic RPC and performs no separate message insert when the lease is stale. The database concurrency steps above still require execution against Supabase; they are not claimed as passed by the unit test.
-
-## Current limitations
-
-This is a starter, not production-hardened. Provider retries, rate limiting, usage quotas, disconnect cancellation, lease heartbeat, structured observability, and full integration tests remain future work. A worker crash is recoverable after the lease expires; it is not immediately resumed.
+The existing chat streaming implementation has an older persisted-chat contract and remains separately governed. This auth change does not alter chat persistence.
