@@ -23,7 +23,11 @@ def test_otp_migration_has_conflict_preflight_and_canonical_idempotent_provision
     assert "where public.users.id = excluded.id" in sql
     assert "expected exactly 22 public fks" in sql
     assert "home_furniture.owner_id" in sql
+    assert "home_furniture_owner_id_fkey" in sql
     assert "player_guilds.leader_id" in sql
+    assert "player_guilds_leader_id_fkey" in sql
+    assert "confdeltype = 'a'" in sql
+    assert "exactly 21 cascade auth.users fks" in sql
     assert "v_after.confdeltype is distinct from fk.confdeltype" in sql
     assert "on_auth_user_created_satyam_character" in sql
     assert "drop trigger if exists on_auth_user_created" in sql

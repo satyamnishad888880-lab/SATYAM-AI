@@ -164,8 +164,35 @@ begin
   if v_count <> 22 then
     raise exception 'Expected exactly 22 public FKs to auth.users before repoint; found %', v_count;
   end if;
+
+  if not exists (
+    select 1 from pg_catalog.pg_constraint
+     where conrelid = 'public.home_furniture'::regclass
+       and conname = 'home_furniture_owner_id_fkey'
+       and confrelid = 'auth.users'::regclass
+  ) then
+    raise exception 'Expected home_furniture.owner_id FK to auth.users was not found';
+  end if;
+
+  if not exists (
+    select 1 from pg_catalog.pg_constraint
+     where conrelid = 'public.player_guilds'::regclass
+       and conname = 'player_guilds_leader_id_fkey'
+       and confrelid = 'auth.users'::regclass
+       and confdeltype = 'a'
+  ) then
+    raise exception 'Expected player_guilds.leader_id FK with NO ACTION was not found';
+  end if;
+
+  if (select count(*) from pg_catalog.pg_constraint
+       where contype = 'f'
+         and confrelid = 'auth.users'::regclass
+         and connamespace = 'public'::regnamespace
+         and confdeltype = 'c') <> 21 then
+    raise exception 'Expected exactly 21 CASCADE auth.users FKs before repoint';
+  end if;
 end;
-$$;
+$;
 
 -- Repoint each FK while asserting the original delete/update/match and
 -- deferrability semantics survive. In particular, player_guilds.leader_id
