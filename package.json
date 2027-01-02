@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
+    "test:frontend": "node --test",
     "preview": "vite preview --host 0.0.0.0",
     "check:android-env": "node scripts/check-android-env.mjs",
     "build:android": "npm run check:android-env && npm run build && npx cap sync android"
