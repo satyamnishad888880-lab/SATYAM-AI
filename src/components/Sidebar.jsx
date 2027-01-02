@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 export default function Sidebar({page,setPage,mobileNav,setMobileNav,language="en",onNewChat,onSearch,user,chats=[],activeChatId,onSelectChat,onRenameChat,onDeleteChat,onTogglePin}){
  const [query,setQuery]=useState("");
  const [menuId,setMenuId]=useState(null);
- const filtered=useMemo(()=>chats.filter(chat=>chat.title.toLowerCase().includes(query.trim().toLowerCase())),[chats,query]);
+ const filtered=useMemo(()=>chats.filter(chat=>!query.trim() || chat.title.toLowerCase().includes(query.trim().toLowerCase()) || chat.messages.some(message=>message.content.toLowerCase().includes(query.trim().toLowerCase()))),[chats,query]);
  const go=target=>{setPage(target);setMobileNav(false);setMenuId(null);};
  const search=value=>{setQuery(value);onSearch?.(value);};
  return <aside className={`sidebar grok-sidebar ${mobileNav?"open":""}`}>
