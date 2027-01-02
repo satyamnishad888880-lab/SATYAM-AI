@@ -6,7 +6,7 @@ from app.prompts import SYSTEM_PROMPT
 
 logger = logging.getLogger("satyam.provider")
 
-STYLE_GUIDANCE={"adaptive":"Use a clear, smart, adaptable default style. Match the user’s demonstrated level and context.","concise":"Prefer short, simple explanations and define jargon briefly.","detailed":"Give fuller explanations with useful steps and examples.","technical":"Use precise technical language, structured reasoning, and relevant implementation detail.","focused":"Be clear, calm, direct and task-focused. Prioritize the answer and avoid unnecessary banter.","playful":"Use witty, upbeat, playful banter where it fits, while keeping explanations clear and respectful.","flirty":"Use light, respectful, non-explicit flirtatious banter only if the user clearly invites or reciprocates it; otherwise stay warm and neutral."}
+STYLE_GUIDANCE={"adaptive":"Use a clear, smart, adaptable default style. Match the user’s demonstrated level and context.","concise":"Prefer short, simple explanations and define jargon briefly.","detailed":"Give fuller explanations with useful steps and examples.","technical":"Use precise technical language, structured reasoning, and relevant implementation detail.","focused":"Be clear, calm, direct and task-focused. Prioritize the answer and avoid unnecessary banter.","playful":"Use witty, upbeat, playful banter where it fits, while keeping explanations clear and respectful.","flirty":"Use light, respectful, non-explicit flirtatious banter only if the user clearly invites or reciprocates it; otherwise stay warm and neutral.","formal":"Use polished, professional language, complete sentences, and a respectful neutral tone."}
 _client=None
 
 class ProviderFailure(Exception):
@@ -32,18 +32,18 @@ async def close_provider_client():
   await _client.aclose()
  _client=None
 
-def build_chat_payload(message,response_style,attachments,model,max_output_tokens):
+def build_chat_payload(message,response_style,attachments,model,max_output_tokens,custom_instructions=""):
  parts=[]
  if message:parts.append({"type":"text","text":message})
  for item in attachments or []:parts.append({"type":"image_url","image_url":{"url":f"data:{item.mime_type};base64,{item.content_base64}","detail":"auto"}})
  if not parts:parts.append({"type":"text","text":"Please inspect the attached image."})
  return {"model":model,"stream":True,"max_tokens":max_output_tokens,"messages":[{"role":"system","content":SYSTEM_PROMPT+"\n\nOptional response-style preference (user-selected): "+STYLE_GUIDANCE.get(response_style,STYLE_GUIDANCE["adaptive"])},{"role":"user","content":parts if attachments else message}]}
 
-async def stream_completion(message,response_style="adaptive",api_key=None,attachments=None):
+async def stream_completion(message,response_style="adaptive",api_key=None,attachments=None,custom_instructions=""):
  s=settings()
  base=s.llm_base_url.rstrip("/")
  url=base if base.endswith("/chat/completions") else base+"/chat/completions"
- payload=build_chat_payload(message,response_style,attachments or [],s.llm_model,s.llm_max_output_tokens)
+ payload=build_chat_payload(message,response_style,attachments or [],s.llm_model,s.llm_max_output_tokens,custom_instructions)
  key=api_key.strip() if api_key and api_key.strip() else s.llm_api_key
  client=_client_instance()
  try:
