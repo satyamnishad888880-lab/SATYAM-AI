@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AudioLines, Copy, Check, RotateCcw, Volume2 } from "lucide-react";
+import { AudioLines, Copy, Check, RotateCcw, Volume2, Trash2 } from "lucide-react";
 
 function safeHref(value) {
   try {
@@ -115,7 +115,7 @@ function renderMarkdown(content) {
   return blocks;
 }
 
-export default function Message({ message, onRetry, onSpeak }) {
+export default function Message({ message, onRetry, onSpeak, onDelete }) {
   const [copied, setCopied] = useState(false);
   const isAssistant = message.role === "assistant";
   const copy = async () => {
@@ -134,7 +134,7 @@ export default function Message({ message, onRetry, onSpeak }) {
       {isAssistant && <div className="message-meta"><span className="message-author">SATYAM</span></div>}
       {message.content ? renderMarkdown(message.content) : message.streaming ? <p className="message-content thinking-label">Thinking<span className="thinking-dots"><i/><i/><i/></span></p> : null}
       {message.streaming && <span className="stream-cursor" aria-label="Generating"/>}
-      {isAssistant && !message.streaming && message.content && <div className="message-actions">
+      {!message.streaming && message.content && <div className="message-actions">
         <button className="tiny-action" onClick={copy} aria-label="Copy reply" title="Copy">{copied ? <Check size={15}/> : <Copy size={15}/>}</button>
         <button className="tiny-action" onClick={onRetry} aria-label="Retry reply" title="Retry"><RotateCcw size={15}/></button>
         <button className="tiny-action" onClick={speak} aria-label="Speak reply" title="Speak"><Volume2 size={15}/></button>
