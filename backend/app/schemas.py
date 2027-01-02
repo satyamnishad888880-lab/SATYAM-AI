@@ -3,7 +3,7 @@ from typing import Literal
 from uuid import UUID
 from pydantic import BaseModel,Field,field_validator,model_validator
 MAX_IMAGE_BYTES=5*1024*1024
-IMAGE_SIGNATURES={"image/jpeg":lambda d:d.startswith(bytes([255,216,255])),"image/png":lambda d:d.startswith(bytes([137])+b"PNG\\r\\n\\x1a\\n"),"image/webp":lambda d:len(d)>=12 and d[:4]==b"RIFF" and d[8:12]==b"WEBP"}
+IMAGE_SIGNATURES={"image/jpeg":lambda d:d.startswith(bytes([255,216,255])),"image/png":lambda d:d.startswith(bytes([137])+b"PNG\r\n\x1a\n"),"image/webp":lambda d:len(d)>=12 and d[:4]==b"RIFF" and d[8:12]==b"WEBP"}
 class ImageAttachment(BaseModel):
  name:str=Field(min_length=1,max_length=255)
  mime_type:Literal["image/jpeg","image/png","image/webp"]
