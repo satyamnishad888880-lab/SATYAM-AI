@@ -3,7 +3,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from app.core import require_user, settings
-from app.provider import close_provider_client, stream_completion
+from app.provider import ProviderFailure, close_provider_client, stream_completion
 from app.schemas import ChatRequest
 
 config = settings()
@@ -16,6 +16,15 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type", "Accept", "X-Satyam-Provider-Key"],
 )
 
+@app.on_event("startup")
+async def log_provider_configuration():
+    # Provider endpoint/model are operational metadata; never log credentials.
+    import logging
+    logging.getLogger("satyam.provider").info(
+        "LLM provider configured base_url=%s model=%s",
+        config.llm_base_url, config.llm_model
+    )
+
 @app.on_event("shutdown")
 async def shutdown_provider_client():
     await close_provider_client()
@@ -25,7 +34,7 @@ def health():
     return {"status": "ok", "service": "satyam-ai-backend"}
 
 def sse(event: str, payload: dict):
-    return f"event: {event}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
+    return f"event: {event}\\ndata: {json.dumps(payload, ensure_ascii=False)}\\n\\n"
 
 @app.post("/api/v1/chat/stream")
 async def chat_stream(
@@ -35,7 +44,6 @@ async def chat_stream(
 ):
     if provider_key is not None and (not provider_key.strip() or len(provider_key) > 4096):
         raise HTTPException(400, "Invalid provider key header")
-    # Identity is verified by Supabase Auth. Chat content and image bytes are never persisted.
     _user_id = identity["user_id"]
 
     async def events():
@@ -43,9 +51,16 @@ async def chat_stream(
             async for delta in stream_completion(body.message, body.response_style, provider_key, body.attachments):
                 yield sse("delta", {"type": "delta", "delta": delta})
             yield sse("done", {"type": "done"})
-            yield "data: [DONE]\n\n"
+            yield "data: [DONE]\\n\\n"
+        except ProviderFailure as failure:
+            if failure.invalid_key:
+                yield sse("error", {"type":"error","code":"INVALID_PROVIDER_KEY","message":"Bhai, Gemini API key sahi nahi lag rahi 😅 Settings mein key check karke dobara save karo."})
+            else:
+                yield sse("error", {"type":"error","code":"PROVIDER_ERROR","message":"Bhai, AI provider abhi response nahi de pa raha. Thodi der baad try karte hain."})
         except Exception:
-            yield sse("error", {"type": "error", "message": "Generation failed. Please try again."})
+            import logging
+            logging.getLogger("satyam.provider").exception("Unexpected chat stream failure")
+            yield sse("error", {"type": "error", "code":"GENERATION_FAILED", "message": "Generation failed. Please try again."})
 
     return StreamingResponse(
         events(),
