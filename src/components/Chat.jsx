@@ -9,7 +9,7 @@ import { toApiError } from "../lib/errors.js";
 function makeId() { return globalThis.crypto?.randomUUID?.() || "chat-" + Date.now() + "-" + Math.random().toString(36).slice(2); }
 const SUGGESTIONS = ["Help me plan my day","Explain a difficult topic simply","Write something creative","Help me debug my code"];
 
-export default function Chat({ activeChat, onChatUpdate, onDeleteMessage, flirtyEnabled=false, byokKey, responseStyle, setResponseStyle, voiceProfile, initialDraft, onInitialDraftConsumed, haptics, language="en", onOpenMenu, onOpenSettings, onNeedKey, queuedMessage, onQueuedMessageConsumed, resetToken=0, searchQuery="" }) {
+export default function Chat({ activeChat, onChatUpdate, onDeleteMessage, flirtyEnabled=false, byokKey, responseStyle, setResponseStyle, voiceProfile, initialDraft, onInitialDraftConsumed, haptics, language="en", onOpenMenu, onOpenSettings, onNeedKey, queuedMessage, onQueuedMessageConsumed, resetToken=0, searchQuery="", onNewChat }) {
   const [conversationId,setConversationId]=useState(()=>activeChat?.id||makeId());
   const [messages,setMessages]=useState(()=>activeChat?.messages||[]);
   const [busy,setBusy]=useState(false);
@@ -81,8 +81,8 @@ export default function Chat({ activeChat, onChatUpdate, onDeleteMessage, flirty
 
   return <section className="grok-chat">
     <header className="grok-topbar">
-      <div className="grok-topbar-left"><button className="grok-menu-btn" onClick={onOpenMenu} aria-label="Open navigation"><Menu size={19}/></button><div className="grok-brand"><span className="satyam-mark"><SatyamGlyph/></span><span>SATYAM <i>AI</i></span></div></div>
-      <div className="grok-top-actions"><span className="private-pill">SAVED ON THIS DEVICE</span><button className="grok-icon-btn" onClick={onOpenSettings} aria-label="Settings"><Settings2 size={18}/></button></div>
+      <div className="grok-topbar-left"><button className="grok-menu-btn" onClick={onOpenMenu} aria-label="Open navigation"><Menu size={19}/></button></div>
+      <div className="grok-top-actions"><button className="grok-new-chat-btn" onClick={onNewChat}>New chat</button></div>
     </header>
     <div className="grok-scroll" ref={scrollRef} onScroll={event=>{const el=event.currentTarget;setShowScrollBottom(el.scrollHeight-el.scrollTop-el.clientHeight>180);}}>
       {messages.length===0&&!searchQuery?<div className="grok-home">
