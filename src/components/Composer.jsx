@@ -1,13 +1,37 @@
 import {useEffect,useRef,useState} from "react";
-import {Mic,Paperclip,Send,Square,X} from "lucide-react";
-import {createSpeechRecognition} from "../lib/voice.js";
+import {Mic,Plus,Send,Square,X,Camera,Image,FileImage,ChevronDown,Volume2} from "lucide-react";
 import {readAttachment} from "../lib/files.js";
-import { translate as t } from "../lib/i18n.js";
-export default function Composer({onSend,onStop,busy,onNotice,initialDraft,onInitialDraftConsumed,language="en"}){
- const [draft,setDraft]=useState("");const [listening,setListening]=useState(false);const [attachment,setAttachment]=useState(null);const fileRef=useRef(null);const recognitionRef=useRef(null);
+import {startDeviceSpeech,stopDeviceSpeech} from "../lib/voice.js";
+
+export default function Composer({onSend,onStop,busy,onNotice,initialDraft,onInitialDraftConsumed,language="en",responseStyle="adaptive",setResponseStyle,onSpeak}){
+ const [draft,setDraft]=useState("");const [listening,setListening]=useState(false);const [attachment,setAttachment]=useState(null);const [menuOpen,setMenuOpen]=useState(false);
+ const cameraRef=useRef(null),galleryRef=useRef(null),filesRef=useRef(null),recognitionRef=useRef(null);
  useEffect(()=>{if(initialDraft){setDraft(initialDraft);onInitialDraftConsumed?.();}},[initialDraft]);
- const send=()=>{if(busy||(!draft.trim()&&!attachment))return;onSend(draft.trim(),attachment?[attachment]:[]);setDraft("");setAttachment(null);if(fileRef.current)fileRef.current.value="";};
- const toggleVoice=()=>{if(listening){recognitionRef.current?.stop();setListening(false);return;}const recognition=createSpeechRecognition({language:({en:"en-IN",hi:"hi-IN",gu:"gu-IN",bn:"bn-IN"}[language]||"en-IN"),onText:text=>setDraft(current=>current?current+" "+text:text),onState:setListening,onError:onNotice});if(!recognition)return;recognitionRef.current=recognition;try{recognition.start();}catch{onNotice?.("Microphone could not start. Try again.");}};
+ const send=()=>{if(busy||(!draft.trim()&&!attachment))return;onSend(draft.trim(),attachment?[attachment]:[]);setDraft("");setAttachment(null);[cameraRef,galleryRef,filesRef].forEach(ref=>{if(ref.current)ref.current.value="";});};
+ const voice=async()=>{if(listening){try{await stopDeviceSpeech(recognitionRef.current);}catch{}setListening(false);return;}
+  try{recognitionRef.current=await startDeviceSpeech({language:({en:"en-IN",hi:"hi-IN",gu:"gu-IN",bn:"bn-IN"}[language]||"en-IN"),onText:text=>setDraft(current=>current?current+" "+text:text),onState:setListening,onError:onNotice});}catch(error){setListening(false);onNotice?.(error.message||"Microphone could not start.");}
+ };
  const chooseFile=async event=>{const file=event.target.files?.[0];if(!file)return;try{setAttachment(await readAttachment(file));}catch(error){onNotice?.(error.message);event.target.value="";}};
- return <div className="composer">{attachment&&<div className="attachment-chip"><Paperclip size={13}/><span>{attachment.name}</span><button onClick={()=>{setAttachment(null);if(fileRef.current)fileRef.current.value="";}} aria-label={t(language,"removePhoto")}><X size={13}/></button></div>}<textarea value={draft} onChange={event=>setDraft(event.target.value)} onKeyDown={event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();send();}}} placeholder={t(language,"messagePlaceholder")} aria-label={t(language,"messageLabel")}/><div className="composer-actions"><div className="composer-tools"><button className={`voice-btn ${listening?"listening":""}`} onClick={toggleVoice}><Mic size={16}/><span>{listening?t(language,"listening"):t(language,"voice")}</span></button><button className="voice-btn" onClick={()=>fileRef.current?.click()} disabled={busy}><Paperclip size={15}/><span>{t(language,"photo")}</span></button><input ref={fileRef} type="file" hidden onChange={chooseFile} accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"/></div><div className="composer-right">{busy?<button className="stop-btn" onClick={onStop} aria-label={t(language,"stop")}><Square size={14}/> {t(language,"stop")}</button>:<button className="send-btn" onClick={send} aria-label={t(language,"send")} disabled={!draft.trim()&&!attachment}><Send size={17}/></button>}</div></div></div>;
+ return <div className="grok-composer-wrap">
+  {attachment&&<div className="grok-attachment"><FileImage size={14}/>{attachment.name}<button onClick={()=>setAttachment(null)} aria-label="Remove attachment"><X size={14}/></button></div>}
+  <div className="grok-composer">
+   <div className="grok-composer-tools">
+    <button className="grok-plus" onClick={()=>setMenuOpen(value=>!value)} aria-label="Add attachment"><Plus size={20}/></button>
+    {menuOpen&&<div className="grok-attach-menu">
+      <button onClick={()=>{setMenuOpen(false);cameraRef.current?.click();}}><Camera size={17}/> Camera</button>
+      <button onClick={()=>{setMenuOpen(false);galleryRef.current?.click();}}><Image size={17}/> Gallery</button>
+      <button onClick={()=>{setMenuOpen(false);filesRef.current?.click();}}><FileImage size={17}/> Files <small>images only</small></button>
+    </div>}
+    <select className="grok-mode" aria-label="Response mode" value={responseStyle} onChange={event=>setResponseStyle(event.target.value)}><option value="adaptive">Auto</option><option value="concise">Quick</option><option value="detailed">Detailed</option><option value="technical">Technical</option><option value="focused">Focused</option><option value="playful">Playful</option></select>
+   </div>
+   <textarea value={draft} onChange={event=>setDraft(event.target.value)} onKeyDown={event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();send();}}} placeholder="Message SATYAM…" aria-label="Message SATYAM"/>
+   <div className="grok-composer-bottom">
+    <div className="grok-bottom-left"><button className={listening?"grok-tool active":"grok-tool"} onClick={voice} aria-label={listening?"Stop microphone":"Start microphone"}><Mic size={17}/><span>{listening?"Listening":"Mic"}</span></button><button className="grok-tool" onClick={onSpeak} aria-label="Speak latest answer"><Volume2 size={17}/><span>Speak</span></button></div>
+    {busy?<button className="grok-send stop" onClick={onStop}><Square size={14}/></button>:<button className="grok-send" onClick={send} disabled={!draft.trim()&&!attachment}><Send size={17}/></button>}
+   </div>
+  </div>
+  <input ref={cameraRef} type="file" hidden accept="image/jpeg,image/png,image/webp" capture="environment" onChange={chooseFile}/>
+  <input ref={galleryRef} type="file" hidden accept="image/jpeg,image/png,image/webp" onChange={chooseFile}/>
+  <input ref={filesRef} type="file" hidden accept="image/jpeg,image/png,image/webp" onChange={chooseFile}/>
+ </div>;
 }
