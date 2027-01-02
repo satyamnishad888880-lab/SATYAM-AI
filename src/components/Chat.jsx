@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowUp, Check, ChevronDown, Menu, Mic, Plus, Search, Send, Settings2, Volume2, X } from "lucide-react";
+import { ArrowUp, Menu, Search, Settings2 } from "lucide-react";
 import Message from "./Message.jsx";
 import Composer from "./Composer.jsx";
 import { streamChat } from "../lib/api.js";
@@ -9,9 +9,9 @@ import { toApiError } from "../lib/errors.js";
 function makeId() { return globalThis.crypto?.randomUUID?.() || "chat-" + Date.now() + "-" + Math.random().toString(36).slice(2); }
 const SUGGESTIONS = ["Help me plan my day","Explain a difficult topic simply","Write something creative","Help me debug my code"];
 
-export default function Chat({ byokKey, responseStyle, setResponseStyle, voiceProfile, initialDraft, onInitialDraftConsumed, haptics, language="en", onOpenMenu, onOpenSettings, onNeedKey, queuedMessage, onQueuedMessageConsumed, resetToken=0, searchQuery="" }) {
-  const [conversationId,setConversationId]=useState(makeId);
-  const [messages,setMessages]=useState([]);
+export default function Chat({ activeChat, onChatUpdate, onDeleteMessage, flirtyEnabled=false, byokKey, responseStyle, setResponseStyle, voiceProfile, initialDraft, onInitialDraftConsumed, haptics, language="en", onOpenMenu, onOpenSettings, onNeedKey, queuedMessage, onQueuedMessageConsumed, resetToken=0, searchQuery="" }) {
+  const [conversationId,setConversationId]=useState(()=>activeChat?.id||makeId());
+  const [messages,setMessages]=useState(()=>activeChat?.messages||[]);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState(null);
   const [notice,setNotice]=useState("");
@@ -21,6 +21,7 @@ export default function Chat({ byokKey, responseStyle, setResponseStyle, voicePr
   const queuedSentRef=useRef("");
 
   useEffect(()=>{bottomRef.current?.scrollIntoView({behavior:"smooth"});},[messages]);
+  useEffect(()=>{if(messages.length)onChatUpdate?.(conversationId,messages);},[messages,conversationId,onChatUpdate]);
   useEffect(()=>{if(resetToken){setConversationId(makeId());setMessages([]);setError(null);setNotice("");setLastRequest(null);}},[resetToken]);
 
   const runRequest=async request=>{
@@ -45,7 +46,7 @@ export default function Chat({ byokKey, responseStyle, setResponseStyle, voicePr
 
   const send=(message,attachments=[])=>{
     const clean=String(message||"").trim();if(busy||(!clean&&!attachments.length))return;
-    const request={conversationId,message:clean,attachments,responseStyle,assistantId:makeId()};
+    const request={conversationId,message:clean,attachments,responseStyle:flirtyEnabled?"flirty":responseStyle,assistantId:makeId()};
     setLastRequest(request);
     setMessages(current=>[...current,{id:makeId(),role:"user",content:clean||"Please inspect the attached image."}]);
     if(!byokKey){onNeedKey?.({message:clean,attachments});setNotice("");return;}
@@ -57,7 +58,7 @@ export default function Chat({ byokKey, responseStyle, setResponseStyle, voicePr
     const marker=queuedMessage.id||queuedMessage.message+"-"+(queuedMessage.attachments?.length||0);
     if(queuedSentRef.current===marker)return;
     queuedSentRef.current=marker;
-    const request={conversationId,message:queuedMessage.message||"",attachments:queuedMessage.attachments||[],responseStyle,assistantId:makeId()};
+    const request={conversationId,message:queuedMessage.message||"",attachments:queuedMessage.attachments||[],responseStyle:flirtyEnabled?"flirty":responseStyle,assistantId:makeId()};
     setMessages(current=>[...current,{id:makeId(),role:"user",content:request.message||"Please inspect the attached image."}]);
     setLastRequest(request);onQueuedMessageConsumed?.();runRequest(request);
   },[byokKey,queuedMessage]);
@@ -66,12 +67,13 @@ export default function Chat({ byokKey, responseStyle, setResponseStyle, voicePr
   const retryFor=assistantId=>{if(busy)return;const target=messages.find(item=>item.id===assistantId);const retryRequest=target?.request||lastRequest;if(!retryRequest)return;const replacementId=makeId();setMessages(current=>current.filter(item=>item.id!==assistantId));runRequest({...retryRequest,assistantId:replacementId});};
   const speakLatest=async()=>{const latest=[...messages].reverse().find(item=>item.role==="assistant"&&item.content);if(!latest)return;try{const ok=await speakText(latest.content,{voiceProfile});if(!ok)setNotice("Speech output is not available on this device.");}catch{setNotice("Could not start device speech output.");}};
   const stop=()=>abortRef.current?.abort();
+  const deleteMessage=id=>{if(busy)return;onDeleteMessage?.(id);setMessages(current=>current.filter(item=>item.id!==id));};
   const visibleMessages=searchQuery?messages.filter(item=>item.content?.toLowerCase().includes(searchQuery.toLowerCase())):messages;
 
   return <section className="grok-chat">
     <header className="grok-topbar">
       <div className="grok-topbar-left"><button className="grok-menu-btn" onClick={onOpenMenu} aria-label="Open navigation"><Menu size={19}/></button><div className="grok-brand"><span className="satyam-mark"><SatyamGlyph/></span><span>SATYAM <i>AI</i></span></div></div>
-      <div className="grok-top-actions"><span className="private-pill">PRIVATE SESSION</span><button className="grok-icon-btn" onClick={onOpenSettings} aria-label="Settings"><Settings2 size={18}/></button></div>
+      <div className="grok-top-actions"><span className="private-pill">SAVED ON THIS DEVICE</span><button className="grok-icon-btn" onClick={onOpenSettings} aria-label="Settings"><Settings2 size={18}/></button></div>
     </header>
     <div className="grok-scroll">
       {messages.length===0&&!searchQuery?<div className="grok-home">
@@ -81,8 +83,8 @@ export default function Chat({ byokKey, responseStyle, setResponseStyle, voicePr
         {!byokKey&&<div className="grok-key-prompt"><p>Bhai, pehle apni Gemini API key daal do 🔑 Settings mein jaakar paste karo, phir baat karte hain!</p><button onClick={onOpenSettings}>Add key <ArrowUp size={15}/></button><a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Get a Gemini API key ↗</a></div>}
         <div className="grok-suggestions">{SUGGESTIONS.map(item=><button key={item} onClick={()=>send(item)}>{item}<ArrowUp size={14}/></button>)}</div>
       </div>:<div className="grok-messages" aria-live="polite">
-        {searchQuery&&<div className="grok-search-note"><Search size={14}/> Search results in this chat · {visibleMessages.length}</div>}
-        {visibleMessages.map(item=><Message key={item.id} message={item} onRetry={()=>retryFor(item.id)} onSpeak={text=>speakText(text,{voiceProfile})}/>)}
+        {searchQuery&&<div className="grok-search-note"><Search size={14}/> Matches in this chat · {visibleMessages.length}</div>}
+        {visibleMessages.map(item=><Message key={item.id} message={item} onRetry={()=>retryFor(item.id)} onDelete={()=>deleteMessage(item.id)} onSpeak={text=>speakText(text,{voiceProfile})}/>)}
         <div ref={bottomRef}/>
       </div>}
     </div>
@@ -90,7 +92,7 @@ export default function Chat({ byokKey, responseStyle, setResponseStyle, voicePr
     {error&&<div className="grok-error" role="alert"><span>{error.message}</span><button onClick={()=>lastRequest&&retryFor(lastRequest.assistantId)} disabled={!lastRequest||busy}>Retry</button></div>}
     {notice&&<div className="grok-notice">{notice}</div>}
     <Composer onSend={send} onStop={stop} busy={busy} onNotice={setNotice} initialDraft={initialDraft} onInitialDraftConsumed={onInitialDraftConsumed} language={language} responseStyle={responseStyle} setResponseStyle={setResponseStyle} onSpeak={speakLatest}/>
-    <div className="grok-footer">Chats are temporary · Not saved to history</div>
+    <div className="grok-footer">Chat history is stored only on this device</div>
   </section>;
 }
 
