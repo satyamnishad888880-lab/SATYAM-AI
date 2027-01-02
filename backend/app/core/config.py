@@ -27,7 +27,8 @@ class Settings(BaseSettings):
 
     @property
     def allowed_origins(self):
-        return [x.strip() for x in self.cors_origins.split(",") if x.strip()]
+        origins = [x.strip() for x in self.cors_origins.split(",") if x.strip()]
+        return list(dict.fromkeys([*origins, "https://localhost"]))
 
 
 @lru_cache

@@ -2,7 +2,7 @@ from uuid import uuid4
 import inspect
 from types import SimpleNamespace
 import pytest
-from fastapi import HTTPException, Request
+from fastapi import HTTPException, Request, Response
 from app import core
 from app import auth_service
 from app.auth_service import VerifiedSession
@@ -211,3 +211,31 @@ def test_invalid_signed_session_token_is_rejected(monkeypatch):
     with pytest.raises(HTTPException) as error:
         auth_service.verify_session("not-a-valid-jwt")
     assert error.value.status_code == 401
+
+
+def test_session_cookie_is_cross_site_secure_and_httponly(monkeypatch):
+    class Query:
+        def insert(self, _): return self
+        def execute(self): return SimpleNamespace(data=None)
+    class FakeDB:
+        def table(self, _): return Query()
+
+    monkeypatch.setattr(auth_service, "settings", lambda: SimpleNamespace(
+        session_signing_key="test-session-key-long-enough-for-hs256",
+        session_ttl_days=30,
+    ))
+    monkeypatch.setattr(auth_service, "_admin", lambda: FakeDB())
+
+    response = Response()
+    auth_service.issue_session("user-id", "user@example.com", response)
+    cookie = response.headers["set-cookie"].lower()
+    assert "samesite=none" in cookie
+    assert "secure" in cookie and "httponly" in cookie
+
+    class FakeRequest:
+        cookies = {}
+    cleared = Response()
+    auth_service.logout(FakeRequest(), cleared)
+    cookie = cleared.headers["set-cookie"].lower()
+    assert "samesite=none" in cookie
+    assert "secure" in cookie and "httponly" in cookie

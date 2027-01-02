@@ -2,7 +2,7 @@ import json
 import re
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from app.auth_service import VerifiedSession, issue_session, logout as logout_session, send_otp, verify_otp
 from app.core import require_user, settings
 from app.db import db
@@ -18,6 +18,13 @@ app.add_middleware(
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type", "Accept", "X-Satyam-Provider-Key"],
 )
+
+@app.middleware("http")
+async def reject_disallowed_post_origins(request: Request, call_next):
+    origin = request.headers.get("origin")
+    if request.method == "POST" and origin and origin not in config.allowed_origins:
+        return JSONResponse(status_code=403, content={"detail": "Origin is not allowed."})
+    return await call_next(request)
 
 @app.on_event("shutdown")
 async def shutdown_provider_client():

@@ -181,7 +181,7 @@ def issue_session(user_id: str, email: str, response: Response):
         {"session_id": session_id, "user_id": user_id, "expires_at": expires.isoformat()}
     ).execute()
     response.set_cookie(
-        COOKIE_NAME, token, httponly=True, secure=True, samesite="lax",
+        COOKIE_NAME, token, httponly=True, secure=True, samesite="none",
         max_age=s.session_ttl_days * 86400, path="/",
     )
     return {"user": {"id": user_id, "email": email}, "expires_at": expires.isoformat()}
@@ -232,6 +232,6 @@ def logout(request: Request, response: Response):
         except Exception:
             pass
     response.delete_cookie(
-        COOKIE_NAME, path="/", httponly=True, secure=True, samesite="lax"
+        COOKIE_NAME, path="/", httponly=True, secure=True, samesite="none"
     )
     return {"ok": True}

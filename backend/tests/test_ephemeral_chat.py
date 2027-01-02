@@ -14,6 +14,7 @@ def test_chat_stream_is_authenticated_and_ephemeral(monkeypatch):
     monkeypatch.setenv("RESEND_FROM_EMAIL", "SATYAM AI <test@example.com>")
     monkeypatch.setenv("OTP_PEPPER", "test-otp-pepper-with-more-than-32-characters")
     monkeypatch.setenv("SESSION_SIGNING_KEY", "test-session-signing-key-with-more-than-32-characters")
+    monkeypatch.setenv("CORS_ORIGINS", "https://web.example")
     from app.core.config import settings
     settings.cache_clear()
     main = importlib.import_module("app.main")
@@ -28,6 +29,22 @@ def test_chat_stream_is_authenticated_and_ephemeral(monkeypatch):
     png_b64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j8WQAAAAASUVORK5CYII="
     png_size = len(base64.b64decode(png_b64))
     try:
+        preflight = client.options(
+            "/api/auth/send-otp",
+            headers={
+                "Origin": "https://localhost",
+                "Access-Control-Request-Method": "POST",
+            },
+        )
+        assert preflight.status_code == 200
+        assert preflight.headers["access-control-allow-origin"] == "https://localhost"
+        rejected = client.post(
+            "/api/auth/send-otp",
+            json={"email": "user@example.com"},
+            headers={"Origin": "https://malicious.example"},
+        )
+        assert rejected.status_code == 403
+
         payload = {"conversation_id": str(uuid4()), "message": "ephemeral hello", "attachments": [], "response_style": "concise"}
         response = client.post("/api/v1/chat/stream", json=payload)
         assert response.status_code == 200 and "echo: ephemeral hello [concise]" in response.text and "[DONE]" in response.text

@@ -10,7 +10,7 @@ SATYAM AI owns the email OTP flow, account registry and sessions. Runtime login/
 - `POST /api/auth/logout`: revokes the session and clears the cookie.
 - `POST /api/v1/chat/stream`: accepts the same SATYAM HttpOnly cookie; it does not verify Supabase Auth bearer tokens.
 
-The browser never receives the service-role key, OTP pepper, session signing key, SMTP App Password or Resend key. The session cookie is Secure, HttpOnly and SameSite=Lax. Frontend requests use `credentials: include`.
+The browser never receives the service-role key, OTP pepper, session signing key, SMTP App Password or Resend key. The session cookie is Secure, HttpOnly and SameSite=None. Frontend requests use `credentials: include`. `https://localhost` is always an allowed origin for the Capacitor Android app; `CORS_ORIGINS` supplies any additional exact frontend origins. POST requests with an Origin outside this allowlist are rejected.
 
 ## OTP email providers
 
@@ -37,7 +37,7 @@ Required:
 - `SMTP_APP_PASSWORD`
 - `OTP_PEPPER` (random high-entropy secret, 32+ bytes)
 - `SESSION_SIGNING_KEY` (different random high-entropy secret, 32+ bytes)
-- `CORS_ORIGINS` (exact frontend origin)
+- `CORS_ORIGINS` (comma-separated exact frontend origins; `https://localhost` is always allowed)
 
 Optional:
 - `LLM_BASE_URL` (default OpenAI-compatible endpoint)
