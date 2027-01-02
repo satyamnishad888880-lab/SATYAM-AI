@@ -64,7 +64,7 @@ export default function Chat({ activeChat, onChatUpdate, onDeleteMessage, flirty
   },[byokKey,queuedMessage]);
 
   useEffect(()=>{if(initialDraft){send(initialDraft,[]);onInitialDraftConsumed?.();}},[initialDraft]);
-  const retryFor=assistantId=>{if(busy)return;const target=messages.find(item=>item.id===assistantId);const retryRequest=target?.request||lastRequest;if(!retryRequest)return;const replacementId=makeId();setMessages(current=>current.filter(item=>item.id!==assistantId));runRequest({...retryRequest,assistantId:replacementId});};
+  const retryFor=assistantId=>{if(busy)return;const target=messages.find(item=>item.id===assistantId);const targetIndex=messages.findIndex(item=>item.id===assistantId);const previousUser=[...messages.slice(0,targetIndex)].reverse().find(item=>item.role==="user");const retryRequest=target?.request||lastRequest||(previousUser?{conversationId,message:previousUser.content,attachments:[],responseStyle:flirtyEnabled?"flirty":responseStyle}:null);if(!retryRequest)return;const replacementId=makeId();setMessages(current=>current.filter(item=>item.id!==assistantId));runRequest({...retryRequest,assistantId:replacementId});};
   const speakLatest=async()=>{const latest=[...messages].reverse().find(item=>item.role==="assistant"&&item.content);if(!latest)return;try{const ok=await speakText(latest.content,{voiceProfile});if(!ok)setNotice("Speech output is not available on this device.");}catch{setNotice("Could not start device speech output.");}};
   const stop=()=>abortRef.current?.abort();
   const deleteMessage=id=>{if(busy||!window.confirm("Delete this message from this device? This cannot be undone."))return;onDeleteMessage?.(id);setMessages(current=>current.filter(item=>item.id!==id));};
