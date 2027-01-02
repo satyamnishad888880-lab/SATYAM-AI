@@ -49,9 +49,12 @@ export default function Settings({user,byokKey,setByokKey,responseStyle,setRespo
   const [playerText,setPlayerText]=useState("");
   const utteranceRef=useRef(null);
   const startOffsetRef=useRef(0);
-  const deviceChoices=voiceDevices.filter(v=>/^(hi|en|gu|bn)/i.test(v.lang||"")).sort((a,b)=>{const rank=v=>v.lang?.toLowerCase().startsWith("hi")?0:v.lang?.toLowerCase().startsWith("en-in")?1:v.lang?.toLowerCase().startsWith("en")?2:v.lang?.toLowerCase().startsWith("gu")?3:4;return rank(a)-rank(b);}).slice(0,8).map(v=>({...v,description:`${v.lang} · ${v.vibe}`}));\n  const visibleVoices=deviceChoices.length?deviceChoices:VOICE_CHOICES;\n  const selectedVoice=visibleVoices.find(v=>v.id===voiceProfile)||VOICE_CHOICES[0];
+  const deviceChoices=voiceDevices.filter(v=>/^(hi|en|gu|bn)/i.test(v.lang||"")).sort((a,b)=>{const rank=v=>v.lang?.toLowerCase().startsWith("hi")?0:v.lang?.toLowerCase().startsWith("en-in")?1:v.lang?.toLowerCase().startsWith("en")?2:v.lang?.toLowerCase().startsWith("gu")?3:4;return rank(a)-rank(b);}).slice(0,8).map(v=>({...v,description:`${v.lang} · ${v.vibe}`}));
+  const visibleVoices=deviceChoices.length?deviceChoices:VOICE_CHOICES;
+  const selectedVoice=visibleVoices.find(v=>v.id===voiceProfile)||VOICE_CHOICES[0];
   useEffect(()=>{let alive=true;getDeviceVoices().then(list=>{if(alive)setVoiceDevices(list);});return()=>{alive=false;};},[]);
-  useEffect(()=>setDraft(byokKey||""),[byokKey]);\n  useEffect(()=>{if(voiceProfile==="auto"&&deviceChoices.length)setVoiceProfile(deviceChoices[0].id);},[voiceDevices]);
+  useEffect(()=>setDraft(byokKey||""),[byokKey]);
+  useEffect(()=>{if(voiceProfile==="auto"&&deviceChoices.length)setVoiceProfile(deviceChoices[0].id);},[voiceDevices]);
   useEffect(()=>()=>{try{window.speechSynthesis?.cancel();}catch{}},[]);
   const go=next=>{setPage(next);onHaptic?.();};
   const back=()=>{setPage("hub");onHaptic?.();};
