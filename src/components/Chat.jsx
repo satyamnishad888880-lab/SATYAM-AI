@@ -26,7 +26,7 @@ export default function Chat({ byokKey, responseStyle, setResponseStyle, voicePr
   const runRequest=async request=>{
     if(!byokKey){onNeedKey?.({message:request.message,attachments:request.attachments});return;}
     const controller=new AbortController();abortRef.current=controller;setBusy(true);setError(null);setNotice("");
-    setMessages(current=>[...current,{id:request.assistantId,role:"assistant",content:"",streaming:true}]);
+    setMessages(current=>[...current,{id:request.assistantId,role:"assistant",content:"",streaming:true,request}]);
     try{
       for await(const event of streamChat({...request,apiKey:byokKey,signal:controller.signal})){
         if(["text_delta","delta","message"].includes(event.type)){const delta=event.delta??event.text??event.content??"";if(delta)setMessages(current=>current.map(item=>item.id===request.assistantId?{...item,content:item.content+delta,streaming:true}:item));}
@@ -63,7 +63,7 @@ export default function Chat({ byokKey, responseStyle, setResponseStyle, voicePr
   },[byokKey,queuedMessage]);
 
   useEffect(()=>{if(initialDraft){send(initialDraft,[]);onInitialDraftConsumed?.();}},[initialDraft]);
-  const retryFor=assistantId=>{if(!busy&&lastRequest){const replacementId=makeId();setMessages(current=>{const index=current.findIndex(item=>item.id===assistantId);if(index<0)return current;return [...current.slice(0,index),...current.slice(index+1)];});runRequest({...lastRequest,assistantId:replacementId});}};
+  const retryFor=assistantId=>{if(busy)return;const target=messages.find(item=>item.id===assistantId);const retryRequest=target?.request||lastRequest;if(!retryRequest)return;const replacementId=makeId();setMessages(current=>current.filter(item=>item.id!==assistantId));runRequest({...retryRequest,assistantId:replacementId});};
   const speakLatest=async()=>{const latest=[...messages].reverse().find(item=>item.role==="assistant"&&item.content);if(!latest)return;try{const ok=await speakText(latest.content,{voiceProfile});if(!ok)setNotice("Speech output is not available on this device.");}catch{setNotice("Could not start device speech output.");}};
   const stop=()=>abortRef.current?.abort();
   const visibleMessages=searchQuery?messages.filter(item=>item.content?.toLowerCase().includes(searchQuery.toLowerCase())):messages;
