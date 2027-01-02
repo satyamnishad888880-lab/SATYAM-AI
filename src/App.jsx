@@ -8,6 +8,7 @@ import Settings from "./components/Settings.jsx";
 import MemoryPanel from "./components/MemoryPanel.jsx";
 import { SATYAM_IDENTITY } from "./lib/personality.js";
 import { translate as t } from "./lib/i18n.js";
+import "./chat-ui.css";
 
 const agents = [
   { name:"Research Agent", desc:"Web research and source summaries", icon:Globe2, status:"Planned", tone:"cyan", nameKey:"researchAgent", descKey:"researchDesc" },
@@ -56,6 +57,8 @@ export default function App() {
   return <Dashboard user={authState.session.user} />;
 }
 
+function makeQueueId(){return globalThis.crypto?.randomUUID?.() || "queued-"+Date.now();}
+
 function Dashboard({ user }) {
   const [page,setPage] = useState("Chat");
   const [byokKey, setByokKey] = useState(() => { try { return window.localStorage.getItem("satyam-ai-provider-key") || ""; } catch { return ""; } });
@@ -67,6 +70,10 @@ function Dashboard({ user }) {
   const [haptics, setHaptics] = useState(() => { try { return window.localStorage.getItem("satyam-ai-haptics") !== "false"; } catch { return true; } });
   const [appLanguage, setAppLanguage] = useState(() => { try { return window.localStorage.getItem("satyam-ai-language") || "en"; } catch { return "en"; } });
   const [pendingSkill, setPendingSkill] = useState("");
+  const [queuedMessage, setQueuedMessage] = useState(null);
+  const [chatResetToken, setChatResetToken] = useState(0);
+  const [searchQuery, setSearchQuery] = useState("");
+  const queueForKey = (payload) => { setQueuedMessage({ ...payload, id: makeQueueId() }); setPage("Settings"); };
   useEffect(() => { try { window.localStorage.setItem("satyam-ai-theme", theme); } catch {} }, [theme]);
   useEffect(() => { try { window.localStorage.setItem("satyam-ai-text-scale", String(textScale)); } catch {} }, [textScale]);
   useEffect(() => { try { window.localStorage.setItem("satyam-ai-haptics", String(haptics)); } catch {} }, [haptics]);
@@ -90,7 +97,7 @@ function Dashboard({ user }) {
   useEffect(() => { try { window.localStorage.setItem("satyam-ai-voice-profile", voiceProfile); } catch { /* Preference remains available for this app session. */ } }, [voiceProfile]);
   const [mobileNav,setMobileNav] = useState(false);
   return <div className="app-shell">
-    <Sidebar page={page} setPage={setPage} mobileNav={mobileNav} setMobileNav={setMobileNav} language={appLanguage}/>
+    <Sidebar page={page} setPage={setPage} mobileNav={mobileNav} setMobileNav={setMobileNav} language={appLanguage} user={user} onNewChat={()=>{setChatResetToken(value=>value+1);setSearchQuery("");}} onSearch={setSearchQuery}/>
     <main className="main-area">
       <header className="topbar">
         <button className="icon-btn mobile-menu" onClick={()=>setMobileNav(true)} aria-label="Open menu"><Menu/></button>
@@ -99,8 +106,8 @@ function Dashboard({ user }) {
       </header>
       <div className="content">
         {page==="Overview" && <Overview onNavigate={setPage} language={appLanguage}/>}
-        {page==="Chat" && <Chat byokKey={byokKey} setByokKey={setByokKey} responseStyle={responseStyle} setResponseStyle={setResponseStyle} voiceProfile={voiceProfile} initialDraft={pendingSkill} onInitialDraftConsumed={()=>setPendingSkill("")} haptics={haptics} language={appLanguage}/> }
-        {page==="Settings" && <Settings user={user} byokKey={byokKey} setByokKey={setByokKey} responseStyle={responseStyle} setResponseStyle={setResponseStyle} voiceProfile={voiceProfile} setVoiceProfile={setVoiceProfile} theme={theme} setTheme={setTheme} textScale={textScale} setTextScale={setTextScale} haptics={haptics} setHaptics={setHaptics} appLanguage={appLanguage} setAppLanguage={setAppLanguage} onUseSkill={useSkill} onHaptic={triggerHaptic} onLogout={() => satyamAuth.logout()}/>}
+        {page==="Chat" && <Chat byokKey={byokKey} responseStyle={responseStyle} setResponseStyle={setResponseStyle} voiceProfile={voiceProfile} initialDraft={pendingSkill} onInitialDraftConsumed={()=>setPendingSkill("")} haptics={haptics} language={appLanguage} onOpenSettings={()=>setPage("Settings")} onNeedKey={queueForKey} queuedMessage={queuedMessage} onQueuedMessageConsumed={()=>setQueuedMessage(null)} resetToken={chatResetToken} searchQuery={searchQuery}/> }
+        {page==="Settings" && <Settings user={user} byokKey={byokKey} setByokKey={setByokKey} responseStyle={responseStyle} setResponseStyle={setResponseStyle} voiceProfile={voiceProfile} setVoiceProfile={setVoiceProfile} theme={theme} setTheme={setTheme} textScale={textScale} setTextScale={setTextScale} haptics={haptics} setHaptics={setHaptics} appLanguage={appLanguage} setAppLanguage={setAppLanguage} onUseSkill={useSkill} onHaptic={triggerHaptic} onLogout={() => satyamAuth.logout()} onKeySaved={()=>setPage("Chat")}/>}
         {page==="Agents" && <section><div className="eyebrow">{t(appLanguage,"intelligenceLayer")}</div><h1>{t(appLanguage,"specialistTitle")}</h1><p className="lead">{t(appLanguage,"specialistLead")}</p><div className="agent-grid">{agents.map(agent=><AgentCard key={t(appLanguage,agent.nameKey)} agent={agent} language={appLanguage}/>)}</div></section>}
         {page==="Memory" && <MemoryPanel language={appLanguage}/>}
       </div>
