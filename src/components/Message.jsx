@@ -28,16 +28,15 @@ function CodeSnippet({language,code}){
  return <div className="code-snippet"><div><span>{language||"CODE"}</span><button onClick={copy} aria-label="Copy code">{copied?<Check size={12}/>:<Copy size={12}/>} {copied?"Copied":"Copy code"}</button></div><pre><code>{code.replace(/\\n$/,"")}</code></pre></div>;
 }
 function renderMarkdown(content){
- const lines=String(content||"").replace(/\\r\\n?/g,"\\n").split("\\n");const blocks=[];let i=0,key=0;
+ const lines=String(content||"").replace(/\r\n?/g,"\n").split("\n");const blocks=[];let i=0,key=0;const fence=String.fromCharCode(96).repeat(3);
  while(i<lines.length){const line=lines[i];if(!line.trim()){i++;continue;}
-  const fence=line.match(/^\\s*```([\\w.+-]*)\\s*$/);
-  if(fence){const code=[];i++;while(i<lines.length&&!/^\\s*```\\s*$/.test(lines[i]))code.push(lines[i++]);if(i<lines.length)i++;blocks.push(<CodeSnippet key={"code-"+key++} language={fence[1]} code={code.join("\\n")}/>);continue;}
-  const heading=line.match(/^\\s{0,3}(#{1,6})\\s+(.+)$/);
+  if(line.trimStart().startsWith(fence)){const language=line.trimStart().slice(3).trim();const code=[];i++;while(i<lines.length&&!lines[i].trimStart().startsWith(fence))code.push(lines[i++]);if(i<lines.length)i++;blocks.push(<CodeSnippet key={"code-"+key++} language={language} code={code.join("\n")}/>);continue;}
+  const heading=line.match(/^\s{0,3}(#{1,6})\s+(.+)$/);
   if(heading){const Tag="h"+heading[1].length;blocks.push(<Tag key={"heading-"+key++}>{renderInline(heading[2],"h"+key+"-")}</Tag>);i++;continue;}
-  if(/^\\s*>/.test(line)){const quote=[];while(i<lines.length&&/^\\s*>/.test(lines[i]))quote.push(lines[i++].replace(/^\\s*>\\s?/,""));blocks.push(<blockquote key={"quote-"+key++}>{quote.map((part,n)=><p key={n}>{renderInline(part,"q"+key+"-"+n+"-")}</p>)}</blockquote>);continue;}
-  if(/^\\s*[-*+]\\s+/.test(line)){const items=[];while(i<lines.length&&/^\\s*[-*+]\\s+/.test(lines[i]))items.push(lines[i++].replace(/^\\s*[-*+]\\s+/,""));blocks.push(<ul key={"ul-"+key++}>{items.map((part,n)=><li key={n}>{renderInline(part,"ul"+key+"-"+n+"-")}</li>)}</ul>);continue;}
-  if(/^\\s*\\d+[.)]\\s+/.test(line)){const items=[];while(i<lines.length&&/^\\s*\\d+[.)]\\s+/.test(lines[i]))items.push(lines[i++].replace(/^\\s*\\d+[.)]\\s+/,""));blocks.push(<ol key={"ol-"+key++}>{items.map((part,n)=><li key={n}>{renderInline(part,"ol"+key+"-"+n+"-")}</li>)}</ol>);continue;}
-  const paragraph=[line];i++;while(i<lines.length&&lines[i].trim()&&!/^\\s*```/.test(lines[i])&&!/^\\s{0,3}#{1,6}\\s/.test(lines[i])&&!/^\\s*>/.test(lines[i])&&!/^\\s*[-*+]\\s+/.test(lines[i])&&!/^\\s*\\d+[.)]\\s+/.test(lines[i]))paragraph.push(lines[i++]);
+  if(/^\s*>/.test(line)){const quote=[];while(i<lines.length&&/^\s*>/.test(lines[i]))quote.push(lines[i++].replace(/^\s*>\s?/,""));blocks.push(<blockquote key={"quote-"+key++}>{quote.map((part,n)=><p key={n}>{renderInline(part,"q"+key+"-"+n+"-")}</p>)}</blockquote>);continue;}
+  if(/^\s*[-*+]\s+/.test(line)){const items=[];while(i<lines.length&&/^\s*[-*+]\s+/.test(lines[i]))items.push(lines[i++].replace(/^\s*[-*+]\s+/,""));blocks.push(<ul key={"ul-"+key++}>{items.map((part,n)=><li key={n}>{renderInline(part,"ul"+key+"-"+n+"-")}</li>)}</ul>);continue;}
+  if(/^\s*\d+[.)]\s+/.test(line)){const items=[];while(i<lines.length&&/^\s*\d+[.)]\s+/.test(lines[i]))items.push(lines[i++].replace(/^\s*\d+[.)]\s+/,""));blocks.push(<ol key={"ol-"+key++}>{items.map((part,n)=><li key={n}>{renderInline(part,"ol"+key+"-"+n+"-")}</li>)}</ol>);continue;}
+  const paragraph=[line];i++;while(i<lines.length&&lines[i].trim()&&!lines[i].trimStart().startsWith(fence)&&!/^\s{0,3}#{1,6}\s/.test(lines[i])&&!/^\s*>/.test(lines[i])&&!/^\s*[-*+]\s+/.test(lines[i])&&!/^\s*\d+[.)]\s+/.test(lines[i]))paragraph.push(lines[i++]);
   blocks.push(<p className="message-content" key={"p-"+key++}>{paragraph.map((part,n)=><span key={n}>{n>0&&<br/>}{renderInline(part,"p"+key+"-"+n+"-")}</span>)}</p>);
  }
  return blocks;
