@@ -1,13 +1,14 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(4);
+select plan(5);
 
 insert into auth.users (id, email)
 values
   ('a2000000-0000-4000-8000-000000000001', 'guild-a-2000001@test.invalid'),
   ('a2000000-0000-4000-8000-000000000002', 'guild-b-2000002@test.invalid'),
-  ('a2000000-0000-4000-8000-000000000003', 'guild-c-2000003@test.invalid');
+  ('a2000000-0000-4000-8000-000000000003', 'guild-c-2000003@test.invalid'),
+  ('a2000000-0000-4000-8000-000000000004', 'guild-d-2000004@test.invalid');
 
 insert into public.player_guilds (guild_id, guild_name, leader_id)
 values
@@ -51,6 +52,15 @@ select is(
   (select count(*) from public.guild_members where guild_id = 'b2000000-0000-4000-8000-000000000002'),
   0::bigint,
   'Member of Guild One cannot read Guild Two membership rows'
+);
+
+set local "request.jwt.claim.sub" = 'a2000000-0000-4000-8000-000000000004';
+set local "request.jwt.claims" = '{"sub":"a2000000-0000-4000-8000-000000000004","role":"authenticated"}';
+
+select is(
+  (select count(*) from public.guild_members),
+  0::bigint,
+  'User with no guild membership cannot read any guild membership rows'
 );
 
 select * from finish();
