@@ -193,3 +193,6 @@ body{background:var(--grok-bg)!important;color:var(--grok-text)!important}
 :root[data-theme="light"] .message-context-menu{background:#fff;border-color:#d6e0e9}
 :root[data-theme="light"] .message-context-menu button{color:#26394f}
 :root[data-theme="light"] .grok-scroll-bottom{background:#fff;color:#087da5}
+
+/* Chat header and message layout refinement */
+.grok-topbar{justify-content:space-between}.grok-topbar-left{display:flex;align-items:center}.grok-top-actions{display:flex;align-items:center;gap:8px}.grok-new-chat-btn{min-height:36px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--text,#e8f1ff);font-size:12px;font-weight:650}.message-row.user{justify-content:flex-end}.message-row.user .message-avatar{display:none}.message-row.user .message-body{width:fit-content;max-width:min(82%,680px);padding:10px 14px;border-radius:18px;background:#30343b;color:#f4f5f7}.message-row.assistant{justify-content:flex-start}.message-row.assistant .message-avatar,.message-row.assistant .message-meta{display:none}.message-row.assistant .message-body{width:100%;max-width:100%;padding:0;background:transparent;border:0;box-shadow:none}.message-row.assistant .message-actions{margin-top:10px}.grok-composer{border-radius:24px}@media(max-width:600px){.message-row.user .message-body{max-width:86%}}
