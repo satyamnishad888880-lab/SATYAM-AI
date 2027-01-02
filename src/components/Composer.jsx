@@ -13,7 +13,7 @@ export default function Composer({onSend,onStop,busy,onNotice,initialDraft,onIni
  };
  const chooseFile=async event=>{const file=event.target.files?.[0];if(!file)return;try{setAttachment(await readAttachment(file));}catch(error){onNotice?.(error.message);event.target.value="";}};
  return <div className="grok-composer-wrap">
-  {attachment&&<div className="grok-attachment"><FileImage size={14}/>{attachment.name}<button onClick={()=>setAttachment(null)} aria-label="Remove attachment"><X size={14}/></button></div>}
+  {attachment&&<div className="grok-attachment"><img className="grok-attachment-preview" src={`data:${attachment.mime_type};base64,${attachment.content_base64}`} alt="Selected photo preview"/><span>{attachment.name}</span><button onClick={()=>setAttachment(null)} aria-label="Remove attachment"><X size={14}/></button></div>}
   <div className="grok-composer">
    <div className="grok-composer-tools">
     <button className="grok-plus" onClick={()=>setMenuOpen(value=>!value)} aria-label="Add attachment"><Plus size={20}/></button>
@@ -26,7 +26,7 @@ export default function Composer({onSend,onStop,busy,onNotice,initialDraft,onIni
    </div>
    <textarea value={draft} onChange={event=>setDraft(event.target.value)} onKeyDown={event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();send();}}} placeholder="Message SATYAM…" aria-label="Message SATYAM"/>
    <div className="grok-composer-bottom">
-    <div className="grok-bottom-left"><button className={listening?"grok-tool active":"grok-tool"} onClick={voice} aria-label={listening?"Stop microphone":"Start microphone"}><Mic size={17}/><span>{listening?"Listening":"Mic"}</span></button><button className="grok-tool" onClick={onSpeak} aria-label="Speak latest answer"><Volume2 size={17}/><span>Speak</span></button></div>
+    <div className="grok-bottom-left"><button className={listening?"grok-tool active":"grok-tool"} onClick={voice} aria-label={listening?"Stop microphone":"Start microphone"}><Mic size={17}/><span>{listening?"Listening":"Mic"}</span></button></div>
     {busy?<button className="grok-send stop" onClick={onStop} aria-label="Stop generating"><Square size={14}/></button>:(draft.trim()||attachment)?<button className="grok-send" onClick={send} aria-label="Send message"><Send size={17}/></button>:null}
    </div>
   </div>
