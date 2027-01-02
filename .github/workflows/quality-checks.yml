@@ -1,0 +1,33 @@
+name: Quality checks
+
+on:
+  push:
+    branches: [fix/chat-ui]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: ESLint (includes no-undef)
+        run: npm run lint
+      - name: Open every Settings page test
+        run: npm run test:settings
+      - name: Frontend tests
+        run: npm run test:frontend
+      - name: Production web build
+        run: npm run build
