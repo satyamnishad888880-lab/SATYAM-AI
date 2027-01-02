@@ -15,7 +15,7 @@ export default function Chat({ activeChat, onChatUpdate, onDeleteMessage, flirty
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState(null);
   const [notice,setNotice]=useState("");
-  const [lastRequest,setLastRequest]=useState(null);
+  const [lastRequest,setLastRequest]=useState(null);\n  const [editDraft,setEditDraft]=useState("");\n  const [showScrollBottom,setShowScrollBottom]=useState(false);\n  const scrollRef=useRef(null);
   const abortRef=useRef(null);
   const bottomRef=useRef(null);
   const queuedSentRef=useRef("");
@@ -71,7 +71,7 @@ export default function Chat({ activeChat, onChatUpdate, onDeleteMessage, flirty
   useEffect(()=>{if(initialDraft){send(initialDraft,[]);onInitialDraftConsumed?.();}},[initialDraft]);
   const retryFor=assistantId=>{if(busy)return;const target=messages.find(item=>item.id===assistantId);const targetIndex=messages.findIndex(item=>item.id===assistantId);const previousUser=[...messages.slice(0,targetIndex)].reverse().find(item=>item.role==="user");const retryRequest=target?.request||lastRequest||(previousUser?{conversationId,message:previousUser.content,attachments:[],responseStyle:flirtyEnabled?"flirty":responseStyle}:null);if(!retryRequest)return;const replacementId=makeId();setMessages(current=>current.filter(item=>item.id!==assistantId));runRequest({...retryRequest,assistantId:replacementId});};
   const speakLatest=async()=>{const latest=[...messages].reverse().find(item=>item.role==="assistant"&&item.content);if(!latest)return;try{const ok=await speakText(latest.content,{voiceProfile});if(!ok)setNotice("Speech output is not available on this device.");}catch{setNotice("Could not start device speech output.");}};
-  const stop=()=>abortRef.current?.abort();
+  const stop=()=>abortRef.current?.abort();\n  const editMessage=message=>{if(busy)return;setMessages(current=>current.filter(item=>item.id!==message.id));setEditDraft(message.content||"");setNotice("Edit your message, then send it again.");};
   const deleteMessage=id=>{if(busy||!window.confirm("Delete this message from this device? This cannot be undone."))return;onDeleteMessage?.(id);setMessages(current=>current.filter(item=>item.id!==id));};
   const visibleMessages=searchQuery?messages.filter(item=>item.content?.toLowerCase().includes(searchQuery.toLowerCase())):messages;
 
@@ -80,7 +80,7 @@ export default function Chat({ activeChat, onChatUpdate, onDeleteMessage, flirty
       <div className="grok-topbar-left"><button className="grok-menu-btn" onClick={onOpenMenu} aria-label="Open navigation"><Menu size={19}/></button><div className="grok-brand"><span className="satyam-mark"><SatyamGlyph/></span><span>SATYAM <i>AI</i></span></div></div>
       <div className="grok-top-actions"><span className="private-pill">SAVED ON THIS DEVICE</span><button className="grok-icon-btn" onClick={onOpenSettings} aria-label="Settings"><Settings2 size={18}/></button></div>
     </header>
-    <div className="grok-scroll">
+    <div className="grok-scroll" ref={scrollRef} onScroll={event=>{const el=event.currentTarget;setShowScrollBottom(el.scrollHeight-el.scrollTop-el.clientHeight>180);}}>
       {messages.length===0&&!searchQuery?<div className="grok-home">
         <div className="grok-home-logo"><div className="satyam-orb"><SatyamGlyph large/></div><span>SATYAM <i>AI</i></span></div>
         <h1>{byokKey?"What can I help with?":"Namaste, main SATYAM AI hoon."}</h1>
@@ -89,15 +89,15 @@ export default function Chat({ activeChat, onChatUpdate, onDeleteMessage, flirty
         <div className="grok-suggestions">{SUGGESTIONS.map(item=><button key={item} onClick={()=>send(item)}>{item}<ArrowUp size={14}/></button>)}</div>
       </div>:<div className="grok-messages" aria-live="polite">
         {searchQuery&&<div className="grok-search-note"><Search size={14}/> Matches in this chat · {visibleMessages.length}</div>}
-        {visibleMessages.map(item=><Message key={item.id} message={item} onRetry={()=>retryFor(item.id)} onDelete={()=>deleteMessage(item.id)} onSpeak={text=>speakText(text,{voiceProfile})}/>)}
+        {visibleMessages.map(item=><Message key={item.id} message={item} onRetry={()=>retryFor(item.id)} onDelete={()=>deleteMessage(item.id)} onEdit={editMessage} onSpeak={text=>speakText(text,{voiceProfile})}/>)}
         <div ref={bottomRef}/>
       </div>}
     </div>
     {messages.length>0&&!byokKey&&<div className="grok-inline-key"><span>Bhai, pehle apni Gemini API key daal do 🔑 Settings mein jaakar paste karo, phir baat karte hain!</span><button onClick={onOpenSettings}>Add key</button><a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Get key ↗</a></div>}
     {error&&<div className="grok-error" role="alert"><span>{error.message}</span><button onClick={()=>lastRequest&&retryFor(lastRequest.assistantId)} disabled={!lastRequest||busy}>Retry</button></div>}
     {notice&&<div className="grok-notice">{notice}</div>}
-    <Composer onSend={send} onStop={stop} busy={busy} onNotice={setNotice} initialDraft={initialDraft} onInitialDraftConsumed={onInitialDraftConsumed} language={language} responseStyle={responseStyle} setResponseStyle={setResponseStyle} onSpeak={speakLatest}/>
-    <div className="grok-footer">Chat history is stored only on this device</div>
+    <Composer onSend={send} onStop={stop} busy={busy} onNotice={setNotice} initialDraft={editDraft||initialDraft} onInitialDraftConsumed={()=>{setEditDraft("");onInitialDraftConsumed?.();}} language={language} responseStyle={responseStyle} setResponseStyle={setResponseStyle} onSpeak={speakLatest}/>
+    {showScrollBottom&&<button className="grok-scroll-bottom" onClick={()=>bottomRef.current?.scrollIntoView({behavior:"smooth"})} aria-label="Scroll to latest message">↓ Latest</button>}\n    <div className="grok-footer">Chat history is stored only on this device</div>
   </section>;
 }
 
