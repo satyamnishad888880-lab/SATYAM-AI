@@ -1,4 +1,4 @@
-from app.provider import build_chat_payload
+from app.provider import build_chat_payload, _is_invalid_key
 
 def test_build_chat_payload_encodes_inline_image_and_streams():
  image=type("Image",(),{"mime_type":"image/png","content_base64":"aGVsbG8="})()
@@ -8,3 +8,8 @@ def test_build_chat_payload_encodes_inline_image_and_streams():
  assert content[0]=={"type":"text","text":"Describe this"}
  assert content[1]["type"]=="image_url"
  assert content[1]["image_url"]["url"]=="data:image/png;base64,aGVsbG8="
+
+def test_invalid_gemini_key_is_classified_without_exposing_key():
+ assert _is_invalid_key(401,{})
+ assert _is_invalid_key(400,{"error":{"message":"API key not valid"}})
+ assert not _is_invalid_key(429,{"error":{"message":"Quota exceeded"}})
