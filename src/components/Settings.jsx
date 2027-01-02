@@ -11,7 +11,7 @@ const VIBE_OPTIONS = [
 ];
 const LANGUAGES = [["en","English"],["hi","हिन्दी"],["gu","ગુજરાતી"],["bn","বাংলা"]];
 
-export default function Settings({ user, byokKey, setByokKey, responseStyle, setResponseStyle, voiceProfile, setVoiceProfile, theme, setTheme, textScale, setTextScale, haptics, setHaptics, appLanguage, setAppLanguage, onUseSkill, onHaptic, onLogout, onKeySaved }) {
+export default function Settings({ user, byokKey, setByokKey, responseStyle, setResponseStyle, voiceProfile, setVoiceProfile, theme, setTheme, textScale, setTextScale, haptics, setHaptics, appLanguage, setAppLanguage, flirtyEnabled=false, setFlirtyEnabled, onClearAllChats, chatCount=0, onUseSkill, onHaptic, onLogout, onKeySaved }) {
   const [revealed, setRevealed] = useState(false);
   const [draft, setDraft] = useState(byokKey || "");
   const [logoutBusy, setLogoutBusy] = useState(false);
@@ -84,7 +84,7 @@ export default function Settings({ user, byokKey, setByokKey, responseStyle, set
       <p className="settings-description">{t(appLanguage,"vibeSync")}</p>
       <label className="settings-control-label" htmlFor="settings-vibe">{t(appLanguage,"currentMood")}</label>
       <select id="settings-vibe" className="settings-select" value={responseStyle} onChange={event=>{setResponseStyle(event.target.value);onHaptic?.();}}>{VIBE_OPTIONS.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select>
-      <p className="settings-hint">{t(appLanguage,"flirtyNote")}</p>
+      <p className="settings-hint">{t(appLanguage,"flirtyNote")}</p>\n      <div className="settings-toggle-row flirty-toggle-row"><div><b>Flirty mood</b><small>Sweet, playful and respectful. Off by default; only for adults who are comfortable with it. Never used in serious conversations.</small></div><button role="switch" aria-checked={flirtyEnabled} className={flirtyEnabled?"settings-switch on":"settings-switch"} onClick={()=>{setFlirtyEnabled?.(!flirtyEnabled);onHaptic?.();}} aria-label="Enable flirty mood"><i/></button></div>
     </div>
 
     <div className="settings-section-title"><div><div className="eyebrow">{t(appLanguage,"workflows")}</div><h2>{t(appLanguage,"skills")}</h2></div><span className="settings-section-icon"><Sparkles size={18}/></span></div>
@@ -98,7 +98,7 @@ export default function Settings({ user, byokKey, setByokKey, responseStyle, set
       <div className="settings-card-heading"><div><div className="eyebrow">{t(appLanguage,"storageMode")}</div><h2>{t(appLanguage,"chatHistory")}</h2></div><span className="settings-status">{t(appLanguage,"ephemeralStatus")}</span></div>
       <p className="settings-description">{t(appLanguage,"ephemeralDesc")}</p>
       <div className="key-security-note"><ShieldCheck size={14}/> {t(appLanguage,"bearerNote")}</div>
-      <p className="settings-hint">{t(appLanguage,"futureHistory")}</p>
+      <p className="settings-hint">Saved chats are local to this device and are not synced to the application database. {chatCount} chat(s) saved here.</p>\n      <div className="settings-actions settings-history-actions"><button className="secondary-btn" onClick={onClearAllChats} disabled={!chatCount}><Trash2 size={14}/> Clear all chats</button></div>
     </div>
   </section>;
 }
