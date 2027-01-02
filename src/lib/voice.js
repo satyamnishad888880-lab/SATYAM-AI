@@ -3,12 +3,14 @@ import { SpeechRecognition } from "@capacitor-community/speech-recognition";
 import { TextToSpeech } from "@capacitor-community/text-to-speech";
 
 export const VOICE_PROFILES=[
- {id:"auto",label:"Device default",lang:null,vibe:"Uses your device default voice"},
- {id:"hindi",label:"Hindi — India",lang:"hi-IN",vibe:"Hindi device voice"},
- {id:"english-india",label:"English — India",lang:"en-IN",vibe:"Indian English device voice"},
- {id:"english-us",label:"English — US",lang:"en-US",vibe:"US English device voice"},
- {id:"english-uk",label:"English — UK",lang:"en-GB",vibe:"UK English device voice"},
- {id:"gujarati",label:"Gujarati",lang:"gu-IN",vibe:"Gujarati device voice"}
+ {id:"hindi",label:"Hindi — warm",lang:"hi-IN",vibe:"Natural Hindi for everyday conversations"},
+ {id:"hindi-clear",label:"Hindi — clear",lang:"hi-IN",vibe:"A slower, clearer Hindi delivery"},
+ {id:"hinglish",label:"Hinglish — India",lang:"en-IN",vibe:"Indian English for mixed Hindi and English"},
+ {id:"english-india",label:"English — India",lang:"en-IN",vibe:"Friendly Indian English"},
+ {id:"english-us",label:"English — US",lang:"en-US",vibe:"Clear American English"},
+ {id:"english-uk",label:"English — UK",lang:"en-GB",vibe:"British English pronunciation"},
+ {id:"gujarati",label:"Gujarati",lang:"gu-IN",vibe:"Gujarati language voice, if installed"},
+ {id:"bengali",label:"Bengali",lang:"bn-IN",vibe:"Bengali language voice, if installed"}
 ];
 
 export async function getDeviceVoices(){
