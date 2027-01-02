@@ -135,9 +135,9 @@ export default function Message({ message, onRetry, onSpeak, onDelete }) {
       {message.content ? renderMarkdown(message.content) : message.streaming ? <p className="message-content thinking-label">Thinking<span className="thinking-dots"><i/><i/><i/></span></p> : null}
       {message.streaming && <span className="stream-cursor" aria-label="Generating"/>}
       {!message.streaming && message.content && <div className="message-actions">
-        <button className="tiny-action" onClick={copy} aria-label="Copy reply" title="Copy">{copied ? <Check size={15}/> : <Copy size={15}/>}</button>
-        <button className="tiny-action" onClick={onRetry} aria-label="Retry reply" title="Retry"><RotateCcw size={15}/></button>
-        <button className="tiny-action" onClick={speak} aria-label="Speak reply" title="Speak"><Volume2 size={15}/></button>
+        <button className="tiny-action" onClick={copy} aria-label="Copy message" title="Copy">{copied ? <Check size={15}/> : <Copy size={15}/>}</button>
+        {isAssistant && <><button className="tiny-action" onClick={onRetry} aria-label="Retry reply" title="Retry"><RotateCcw size={15}/></button><button className="tiny-action" onClick={speak} aria-label="Speak reply" title="Speak"><Volume2 size={15}/></button></>}
+        <button className="tiny-action delete-message-action" onClick={onDelete} aria-label="Delete message" title="Delete"><Trash2 size={14}/></button>
       </div>}
     </div>
   </div>;
