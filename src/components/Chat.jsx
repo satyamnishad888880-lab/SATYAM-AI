@@ -15,7 +15,10 @@ export default function Chat({ activeChat, onChatUpdate, onDeleteMessage, flirty
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState(null);
   const [notice,setNotice]=useState("");
-  const [lastRequest,setLastRequest]=useState(null);\n  const [editDraft,setEditDraft]=useState("");\n  const [showScrollBottom,setShowScrollBottom]=useState(false);\n  const scrollRef=useRef(null);
+  const [lastRequest,setLastRequest]=useState(null);
+  const [editDraft,setEditDraft]=useState("");
+  const [showScrollBottom,setShowScrollBottom]=useState(false);
+  const scrollRef=useRef(null);
   const abortRef=useRef(null);
   const bottomRef=useRef(null);
   const queuedSentRef=useRef("");
@@ -71,7 +74,8 @@ export default function Chat({ activeChat, onChatUpdate, onDeleteMessage, flirty
   useEffect(()=>{if(initialDraft){send(initialDraft,[]);onInitialDraftConsumed?.();}},[initialDraft]);
   const retryFor=assistantId=>{if(busy)return;const target=messages.find(item=>item.id===assistantId);const targetIndex=messages.findIndex(item=>item.id===assistantId);const previousUser=[...messages.slice(0,targetIndex)].reverse().find(item=>item.role==="user");const retryRequest=target?.request||lastRequest||(previousUser?{conversationId,message:previousUser.content,attachments:[],responseStyle:flirtyEnabled?"flirty":responseStyle}:null);if(!retryRequest)return;const replacementId=makeId();setMessages(current=>current.filter(item=>item.id!==assistantId));runRequest({...retryRequest,assistantId:replacementId});};
   const speakLatest=async()=>{const latest=[...messages].reverse().find(item=>item.role==="assistant"&&item.content);if(!latest)return;try{const ok=await speakText(latest.content,{voiceProfile});if(!ok)setNotice("Speech output is not available on this device.");}catch{setNotice("Could not start device speech output.");}};
-  const stop=()=>abortRef.current?.abort();\n  const editMessage=message=>{if(busy)return;setMessages(current=>current.filter(item=>item.id!==message.id));setEditDraft(message.content||"");setNotice("Edit your message, then send it again.");};
+  const stop=()=>abortRef.current?.abort();
+  const editMessage=message=>{if(busy)return;setMessages(current=>current.filter(item=>item.id!==message.id));setEditDraft(message.content||"");setNotice("Edit your message, then send it again.");};
   const deleteMessage=id=>{if(busy||!window.confirm("Delete this message from this device? This cannot be undone."))return;onDeleteMessage?.(id);setMessages(current=>current.filter(item=>item.id!==id));};
   const visibleMessages=searchQuery?messages.filter(item=>item.content?.toLowerCase().includes(searchQuery.toLowerCase())):messages;
 
