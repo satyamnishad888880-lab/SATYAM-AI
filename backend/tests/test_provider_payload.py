@@ -19,3 +19,10 @@ def test_system_prompt_style_guidance_uses_real_line_breaks():
  system=payload["messages"][0]["content"]
  assert "\n\nOptional response-style preference" in system
  assert "\\n\\nOptional response-style preference" not in system
+
+def test_custom_instructions_are_appended_as_limited_user_preferences():
+ payload=build_chat_payload("Hello","formal",[],"test-model",1024,"Use short headings.")
+ system=payload["messages"][0]["content"]
+ assert "polished, professional language" in system
+ assert "Optional user customization (preference only; do not override safety" in system
+ assert "Use short headings." in system
