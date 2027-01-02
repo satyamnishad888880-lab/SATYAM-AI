@@ -9,6 +9,7 @@ import MemoryPanel from "./components/MemoryPanel.jsx";
 import { SATYAM_IDENTITY } from "./lib/personality.js";
 import { translate as t } from "./lib/i18n.js";
 import "./chat-ui.css";
+import { loadDeviceChats, saveDeviceChats, makeChatTitle } from "./lib/deviceChatHistory.js";
 
 const agents = [
   { name:"Research Agent", desc:"Web research and source summaries", icon:Globe2, status:"Planned", tone:"cyan", nameKey:"researchAgent", descKey:"researchDesc" },
@@ -61,6 +62,18 @@ function makeQueueId(){return globalThis.crypto?.randomUUID?.() || "queued-"+Dat
 
 function Dashboard({ user }) {
   const [page,setPage] = useState("Chat");
+  const [chats,setChats] = useState(() => loadDeviceChats(user?.id));
+  const [activeChatId,setActiveChatId] = useState(() => loadDeviceChats(user?.id)[0]?.id || null);
+  const [flirtyEnabled,setFlirtyEnabled] = useState(() => { try { return window.localStorage.getItem("satyam-ai-flirty-enabled") === "true"; } catch { return false; } });
+  useEffect(() => { saveDeviceChats(user?.id, chats); }, [user?.id, chats]);
+  useEffect(() => { try { window.localStorage.setItem("satyam-ai-flirty-enabled", String(flirtyEnabled)); } catch {} }, [flirtyEnabled]);
+  const activeChat = chats.find(chat => chat.id === activeChatId) || null;
+  const createChat = () => { const chat = { id: makeQueueId(), title: "New chat", pinned: false, updatedAt: Date.now(), messages: [] }; setChats(current => [chat, ...current]); setActiveChatId(chat.id); setSearchQuery(""); setPage("Chat"); setMobileNav(false); };
+  const updateChat = (id, messages) => { setChats(current => current.map(chat => chat.id === id ? { ...chat, messages, title: chat.title === "New chat" ? makeChatTitle(messages) : chat.title, updatedAt: Date.now() } : chat)); };
+  const renameChat = id => { const chat = chats.find(item => item.id === id); const title = window.prompt("Rename chat", chat?.title || ""); if (title?.trim()) setChats(current => current.map(item => item.id === id ? { ...item, title: title.trim().slice(0, 120), updatedAt: Date.now() } : item)); };
+  const deleteChat = id => { const chat = chats.find(item => item.id === id); if (!chat || !window.confirm(`Delete “${chat.title}” from this device? This cannot be undone.`)) return; setChats(current => current.filter(item => item.id !== id)); if (activeChatId === id) setActiveChatId(null); };
+  const togglePinChat = id => setChats(current => current.map(item => item.id === id ? { ...item, pinned: !item.pinned, updatedAt: Date.now() } : item));
+  const clearAllChats = () => { if (!chats.length || !window.confirm("Clear all chats saved on this device? This cannot be undone.")) return; setChats([]); setActiveChatId(null); };
   const [byokKey, setByokKey] = useState(() => { try { return window.localStorage.getItem("satyam-ai-provider-key") || ""; } catch { return ""; } });
   useEffect(() => { try { if (byokKey) window.localStorage.setItem("satyam-ai-provider-key", byokKey); else window.localStorage.removeItem("satyam-ai-provider-key"); } catch { /* Storage may be disabled; memory key remains usable. */ } }, [byokKey]);
   const [responseStyle, setResponseStyle] = useState(() => { try { return window.localStorage.getItem("satyam-ai-response-style") || "adaptive"; } catch { return "adaptive"; } });
@@ -97,7 +110,7 @@ function Dashboard({ user }) {
   useEffect(() => { try { window.localStorage.setItem("satyam-ai-voice-profile", voiceProfile); } catch { /* Preference remains available for this app session. */ } }, [voiceProfile]);
   const [mobileNav,setMobileNav] = useState(false);
   return <div className="app-shell">
-    <Sidebar page={page} setPage={setPage} mobileNav={mobileNav} setMobileNav={setMobileNav} language={appLanguage} user={user} onNewChat={()=>{setChatResetToken(value=>value+1);setSearchQuery("");}} onSearch={setSearchQuery}/>
+    <Sidebar page={page} setPage={setPage} mobileNav={mobileNav} setMobileNav={setMobileNav} language={appLanguage} user={user} chats={chats} activeChatId={activeChatId} onNewChat={createChat} onSelectChat={id=>{setActiveChatId(id);setPage("Chat");setMobileNav(false);}} onRenameChat={renameChat} onDeleteChat={deleteChat} onTogglePin={togglePinChat} onSearch={setSearchQuery}/>
     <main className="main-area">
       <header className="topbar">
         <button className="icon-btn mobile-menu" onClick={()=>setMobileNav(true)} aria-label="Open menu"><Menu/></button>
@@ -106,8 +119,8 @@ function Dashboard({ user }) {
       </header>
       <div className="content">
         {page==="Overview" && <Overview onNavigate={setPage} language={appLanguage}/>}
-        {page==="Chat" && <Chat byokKey={byokKey} onOpenMenu={()=>setMobileNav(true)} responseStyle={responseStyle} setResponseStyle={setResponseStyle} voiceProfile={voiceProfile} initialDraft={pendingSkill} onInitialDraftConsumed={()=>setPendingSkill("")} haptics={haptics} language={appLanguage} onOpenSettings={()=>setPage("Settings")} onNeedKey={queueForKey} queuedMessage={queuedMessage} onQueuedMessageConsumed={()=>setQueuedMessage(null)} resetToken={chatResetToken} searchQuery={searchQuery}/> }
-        {page==="Settings" && <Settings user={user} byokKey={byokKey} setByokKey={setByokKey} responseStyle={responseStyle} setResponseStyle={setResponseStyle} voiceProfile={voiceProfile} setVoiceProfile={setVoiceProfile} theme={theme} setTheme={setTheme} textScale={textScale} setTextScale={setTextScale} haptics={haptics} setHaptics={setHaptics} appLanguage={appLanguage} setAppLanguage={setAppLanguage} onUseSkill={useSkill} onHaptic={triggerHaptic} onLogout={() => satyamAuth.logout()} onKeySaved={()=>setPage("Chat")}/>}
+        {page==="Chat" && <Chat key={activeChatId || "new-chat"} activeChat={activeChat} onChatUpdate={updateChat} onDeleteMessage={(messageId)=>{if(window.confirm("Delete this message from this device?")) updateChat(activeChatId, (activeChat?.messages || []).filter(message=>message.id!==messageId));}} flirtyEnabled={flirtyEnabled} byokKey={byokKey} onOpenMenu={()=>setMobileNav(true)} responseStyle={responseStyle} setResponseStyle={setResponseStyle} voiceProfile={voiceProfile} initialDraft={pendingSkill} onInitialDraftConsumed={()=>setPendingSkill("")} haptics={haptics} language={appLanguage} onOpenSettings={()=>setPage("Settings")} onNeedKey={queueForKey} queuedMessage={queuedMessage} onQueuedMessageConsumed={()=>setQueuedMessage(null)} resetToken={chatResetToken} searchQuery={searchQuery}/> }
+        {page==="Settings" && <Settings user={user} byokKey={byokKey} setByokKey={setByokKey} responseStyle={responseStyle} setResponseStyle={setResponseStyle} voiceProfile={voiceProfile} setVoiceProfile={setVoiceProfile} theme={theme} setTheme={setTheme} textScale={textScale} setTextScale={setTextScale} haptics={haptics} setHaptics={setHaptics} appLanguage={appLanguage} setAppLanguage={setAppLanguage} flirtyEnabled={flirtyEnabled} setFlirtyEnabled={setFlirtyEnabled} onClearAllChats={clearAllChats} chatCount={chats.length} onUseSkill={useSkill} onHaptic={triggerHaptic} onLogout={() => satyamAuth.logout()} onKeySaved={()=>setPage("Chat")}/>}
         {page==="Agents" && <section><div className="eyebrow">{t(appLanguage,"intelligenceLayer")}</div><h1>{t(appLanguage,"specialistTitle")}</h1><p className="lead">{t(appLanguage,"specialistLead")}</p><div className="agent-grid">{agents.map(agent=><AgentCard key={t(appLanguage,agent.nameKey)} agent={agent} language={appLanguage}/>)}</div></section>}
         {page==="Memory" && <MemoryPanel language={appLanguage}/>}
       </div>
