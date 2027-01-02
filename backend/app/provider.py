@@ -37,7 +37,7 @@ def build_chat_payload(message,response_style,attachments,model,max_output_token
  if message:parts.append({"type":"text","text":message})
  for item in attachments or []:parts.append({"type":"image_url","image_url":{"url":f"data:{item.mime_type};base64,{item.content_base64}","detail":"auto"}})
  if not parts:parts.append({"type":"text","text":"Please inspect the attached image."})
- return {"model":model,"stream":True,"max_tokens":max_output_tokens,"messages":[{"role":"system","content":SYSTEM_PROMPT+"\\n\\nOptional response-style preference (user-selected): "+STYLE_GUIDANCE.get(response_style,STYLE_GUIDANCE["adaptive"])},{"role":"user","content":parts if attachments else message}]}
+ return {"model":model,"stream":True,"max_tokens":max_output_tokens,"messages":[{"role":"system","content":SYSTEM_PROMPT+"\n\nOptional response-style preference (user-selected): "+STYLE_GUIDANCE.get(response_style,STYLE_GUIDANCE["adaptive"])},{"role":"user","content":parts if attachments else message}]}
 
 async def stream_completion(message,response_style="adaptive",api_key=None,attachments=None):
  s=settings()

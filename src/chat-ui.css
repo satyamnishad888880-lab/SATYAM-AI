@@ -99,3 +99,12 @@ body{background:var(--grok-bg)!important;color:var(--grok-text)!important}
 @keyframes thinking-pulse{0%,60%,100%{opacity:.25;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}
 @keyframes cursor-blink{to{opacity:0}}
 @keyframes message-enter{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+
+.grok-messages .message-body h1,.grok-messages .message-body h2,.grok-messages .message-body h3,.grok-messages .message-body h4{margin:14px 0 7px;line-height:1.35;color:#f1f7ff;font-weight:700}
+.grok-messages .message-body h1{font-size:1.3rem}.grok-messages .message-body h2{font-size:1.15rem}.grok-messages .message-body h3{font-size:1.04rem}
+.grok-messages .message-body ul,.grok-messages .message-body ol{margin:7px 0 12px;padding-left:23px;line-height:1.7}
+.grok-messages .message-body li{padding-left:3px;margin:2px 0}
+.grok-messages .message-body blockquote{margin:9px 0;padding:3px 0 3px 13px;border-left:2px solid var(--grok-cyan);color:#aebdd0}
+.grok-messages .message-body blockquote p{margin:4px 0}
+.grok-messages .message-body a{color:#82dff0;text-decoration:underline;text-underline-offset:3px}
+.grok-messages .message-body .inline-code{padding:2px 5px;border:1px solid #27394b;border-radius:5px;background:#111b27;color:#9de9f5;font-family:ui-monospace,SFMono-Regular,monospace;font-size:.92em}

@@ -13,3 +13,9 @@ def test_invalid_gemini_key_is_classified_without_exposing_key():
  assert _is_invalid_key(401,{})
  assert _is_invalid_key(400,{"error":{"message":"API key not valid"}})
  assert not _is_invalid_key(429,{"error":{"message":"Quota exceeded"}})
+
+def test_system_prompt_style_guidance_uses_real_line_breaks():
+ payload=build_chat_payload("Hello","concise",[],"test-model",1024)
+ system=payload["messages"][0]["content"]
+ assert "\n\nOptional response-style preference" in system
+ assert "\\n\\nOptional response-style preference" not in system
