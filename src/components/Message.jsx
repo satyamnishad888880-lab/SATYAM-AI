@@ -12,7 +12,7 @@ function renderInline(source,keyPrefix) {
     if(token.startsWith("**")||token.startsWith("__"))nodes.push(<strong key={keyPrefix+index}>{token.slice(2,-2)}</strong>);
     else if(token.startsWith("*")||token.startsWith("_"))nodes.push(<em key={keyPrefix+index}>{token.slice(1,-1)}</em>);
     else if(token.startsWith("`"))nodes.push(<code className="inline-code" key={keyPrefix+index}>{token.slice(1,-1)}</code>);
-    else if(token.startsWith("[")){const split=token.match(/^\\[([^\\]]+)\\]\\((https?:\\/\\/[^\\s)]+)\\)$/);const href=split&&safeHref(split[2]);nodes.push(href?<a key={keyPrefix+index} href={href} target="_blank" rel="noopener noreferrer">{split[1]}</a>:token);}
+    else if(token.startsWith("[")){const split=token.match(/^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/);const href=split&&safeHref(split[2]);nodes.push(href?<a key={keyPrefix+index} href={href} target="_blank" rel="noopener noreferrer">{split[1]}</a>:token);}
     else{const href=safeHref(token);nodes.push(href?<a key={keyPrefix+index} href={href} target="_blank" rel="noopener noreferrer">{token}</a>:token);}
     last=pattern.lastIndex;index++;
   }
@@ -25,7 +25,7 @@ async function copyText(value){
 function CodeSnippet({language,code}){
  const[copied,setCopied]=useState(false);
  const copy=async()=>{try{await copyText(code);setCopied(true);setTimeout(()=>setCopied(false),1200);}catch{}};
- return <div className="code-snippet"><div><span>{language||"CODE"}</span><button onClick={copy} aria-label="Copy code">{copied?<Check size={12}/>:<Copy size={12}/>} {copied?"Copied":"Copy code"}</button></div><pre><code>{code.replace(/\\n$/,"")}</code></pre></div>;
+ return <div className="code-snippet"><div><span>{language||"CODE"}</span><button onClick={copy} aria-label="Copy code">{copied?<Check size={12}/>:<Copy size={12}/>} {copied?"Copied":"Copy code"}</button></div><pre><code>{code.replace(/\n$/,"")}</code></pre></div>;
 }
 function renderMarkdown(content){
  const lines=String(content||"").replace(/\r\n?/g,"\n").split("\n");const blocks=[];let i=0,key=0;const fence=String.fromCharCode(96).repeat(3);
