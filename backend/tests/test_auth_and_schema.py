@@ -56,7 +56,7 @@ def test_optional_response_style_is_validated():
         "response_style": "concise",
     })
     assert payload.response_style == "concise"
-    for style in ("focused", "playful", "flirty"):
+    for style in ("focused", "playful", "flirty", "formal"):
         styled = ChatRequest.model_validate({"conversation_id": str(uuid4()), "message": "Use this vibe", "response_style": style})
         assert styled.response_style == style
     with pytest.raises(Exception):
@@ -113,3 +113,17 @@ def test_stale_worker_cannot_write_or_complete_after_lease_reclaim():
     rpc_name, params = service.client.rpc_calls[0]
     assert rpc_name == "complete_chat_request"
     assert params["p_lease"] == "2026-12-25T00:00:00+00:00"
+
+def test_custom_instructions_are_trimmed_and_bounded():
+    payload = ChatRequest.model_validate({
+        "conversation_id": str(uuid4()),
+        "message": "Hello",
+        "custom_instructions": "  Use concise headings.  ",
+    })
+    assert payload.custom_instructions == "Use concise headings."
+    with pytest.raises(Exception):
+        ChatRequest.model_validate({
+            "conversation_id": str(uuid4()),
+            "message": "Hello",
+            "custom_instructions": "x" * 2001,
+        })
