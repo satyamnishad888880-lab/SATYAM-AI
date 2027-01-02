@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowUp, AudioLines, Check, ChevronDown, Menu, Mic, Plus, Search, Send, Settings2, Volume2, X } from "lucide-react";
+import { ArrowUp, Check, ChevronDown, Menu, Mic, Plus, Search, Send, Settings2, Volume2, X } from "lucide-react";
 import Message from "./Message.jsx";
 import Composer from "./Composer.jsx";
 import { streamChat } from "../lib/api.js";
@@ -70,12 +70,12 @@ export default function Chat({ byokKey, responseStyle, setResponseStyle, voicePr
 
   return <section className="grok-chat">
     <header className="grok-topbar">
-      <div className="grok-topbar-left"><button className="grok-menu-btn" onClick={onOpenMenu} aria-label="Open navigation"><Menu size={19}/></button><div className="grok-brand"><span className="satyam-mark"><AudioLines size={22}/></span><span>SATYAM <i>AI</i></span></div></div>
+      <div className="grok-topbar-left"><button className="grok-menu-btn" onClick={onOpenMenu} aria-label="Open navigation"><Menu size={19}/></button><div className="grok-brand"><span className="satyam-mark"><SatyamGlyph/></span><span>SATYAM <i>AI</i></span></div></div>
       <div className="grok-top-actions"><span className="private-pill">PRIVATE SESSION</span><button className="grok-icon-btn" onClick={onOpenSettings} aria-label="Settings"><Settings2 size={18}/></button></div>
     </header>
     <div className="grok-scroll">
       {messages.length===0&&!searchQuery?<div className="grok-home">
-        <div className="grok-home-logo"><div className="satyam-orb"><AudioLines size={46}/></div><span>SATYAM <i>AI</i></span></div>
+        <div className="grok-home-logo"><div className="satyam-orb"><SatyamGlyph large/></div><span>SATYAM <i>AI</i></span></div>
         <h1>{byokKey?"What can I help with?":"Namaste, main SATYAM AI hoon."}</h1>
         <p>{byokKey?"Your private AI workspace is ready. Ask me anything.":"Chat shuru karne ke liye apni Gemini key daal do."}</p>
         {!byokKey&&<div className="grok-key-prompt"><p>Bhai, pehle apni Gemini API key daal do 🔑 Settings mein jaakar paste karo, phir baat karte hain!</p><button onClick={onOpenSettings}>Add key <ArrowUp size={15}/></button><a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Get a Gemini API key ↗</a></div>}
@@ -92,4 +92,11 @@ export default function Chat({ byokKey, responseStyle, setResponseStyle, voicePr
     <Composer onSend={send} onStop={stop} busy={busy} onNotice={setNotice} initialDraft={initialDraft} onInitialDraftConsumed={onInitialDraftConsumed} language={language} responseStyle={responseStyle} setResponseStyle={setResponseStyle} onSpeak={speakLatest}/>
     <div className="grok-footer">Chats are temporary · Not saved to history</div>
   </section>;
+}
+
+function SatyamGlyph({large=false}){
+ return <svg className={large?"satyam-logo-glyph large":"satyam-logo-glyph"} viewBox="0 0 48 48" fill="none" aria-hidden="true">
+  <path d="M35 9H20C14.5 9 11 12.8 11 18s3.8 9 9 9h8c5.2 0 9 3.8 9 9s-3.5 9-9 9H13" stroke="#54d6ef" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round"/>
+  <circle cx="35" cy="9" r="3.5" fill="#6a8cff"/><circle cx="13" cy="45" r="3.5" fill="#54d6ef"/>
+ </svg>;
 }

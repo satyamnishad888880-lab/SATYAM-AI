@@ -62,9 +62,10 @@ async def chat_stream(
                 yield sse("error", {"type":"error","code":"INVALID_PROVIDER_KEY","message":"Bhai, Gemini API key sahi nahi lag rahi 😅 Settings mein key check karke dobara save karo."})
             else:
                 yield sse("error", {"type":"error","code":"PROVIDER_ERROR","message":"Bhai, AI provider abhi response nahi de pa raha. Thodi der baad try karte hain."})
-        except Exception:
-            import logging
-            logging.getLogger("satyam.provider").exception("Unexpected chat stream failure")
+        except Exception as exc:
+            logging.getLogger("satyam.provider").error(
+                "Unexpected chat stream failure exception_type=%s", type(exc).__name__
+            )
             yield sse("error", {"type": "error", "code":"GENERATION_FAILED", "message": "Generation failed. Please try again."})
 
     return StreamingResponse(

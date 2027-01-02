@@ -71,3 +71,5 @@ body{background:var(--grok-bg)!important;color:var(--grok-text)!important}
 
 .grok-topbar-left{display:flex;align-items:center;gap:10px}.grok-menu-btn{display:none;width:36px;height:36px;place-items:center;border:1px solid var(--grok-line);border-radius:10px;background:#111821;color:#a9bacd}
 @media(max-width:760px){.grok-menu-btn{display:grid}.grok-topbar-left .grok-brand{gap:8px}}
+
+.satyam-logo-glyph{display:block;width:24px;height:24px;flex-shrink:0}.satyam-logo-glyph.large{width:48px;height:48px}
