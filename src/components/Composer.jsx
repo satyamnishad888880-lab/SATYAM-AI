@@ -22,7 +22,7 @@ export default function Composer({onSend,onStop,busy,onNotice,initialDraft,onIni
       <button onClick={()=>{setMenuOpen(false);galleryRef.current?.click();}}><Image size={17}/> Gallery</button>
       <button onClick={()=>{setMenuOpen(false);filesRef.current?.click();}}><FileImage size={17}/> Files <small>images only</small></button>
     </div>}
-    <select className="grok-mode" aria-label="Response mode" value={responseStyle} onChange={event=>setResponseStyle(event.target.value)}><option value="adaptive">Auto</option><option value="concise">Quick</option><option value="detailed">Detailed</option><option value="technical">Technical</option><option value="focused">Focused</option><option value="playful">Playful</option></select>
+    <select className="grok-mode" aria-label="Response mode" value={responseStyle} onChange={event=>setResponseStyle(event.target.value)}><option value="adaptive">Auto</option><option value="concise">Quick</option><option value="detailed">Detailed</option><option value="technical">Technical</option><option value="focused">Focused</option><option value="playful">Playful</option><option value="formal">Formal</option></select>
    </div>
    <textarea value={draft} onChange={event=>setDraft(event.target.value)} onKeyDown={event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();send();}}} placeholder="Message SATYAM…" aria-label="Message SATYAM"/>
    <div className="grok-composer-bottom">
