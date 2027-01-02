@@ -108,3 +108,29 @@ body{background:var(--grok-bg)!important;color:var(--grok-text)!important}
 .grok-messages .message-body blockquote p{margin:4px 0}
 .grok-messages .message-body a{color:#82dff0;text-decoration:underline;text-underline-offset:3px}
 .grok-messages .message-body .inline-code{padding:2px 5px;border:1px solid #27394b;border-radius:5px;background:#111b27;color:#9de9f5;font-family:ui-monospace,SFMono-Regular,monospace;font-size:.92em}
+
+/* Phase 2: device-local chat history */
+.grok-history-heading{display:flex;align-items:center;justify-content:space-between;margin-top:20px}
+.grok-history-heading small{color:#6f8196;font-size:9px}
+.grok-history-list{min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:4px;padding:1px 2px 8px}
+.grok-history-item{position:relative;display:flex;align-items:center;min-width:0;border:1px solid transparent;border-radius:9px}
+.grok-history-item.active{background:#172431;border-color:rgba(84,214,239,.13)}
+.grok-history-open{display:flex;align-items:center;gap:8px;flex:1;min-width:0;padding:10px 7px;border:0;background:transparent;color:#aebdd0;text-align:left;font-size:10px}
+.grok-history-open>span{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.grok-history-open>span svg{display:inline;vertical-align:-2px;color:#77cde0;margin-right:3px}
+.grok-history-open>svg{flex:0 0 auto;color:#72869a}
+.grok-history-menu-btn{width:29px;height:30px;flex:0 0 29px;display:grid;place-items:center;border:0;border-radius:7px;background:transparent;color:#8192a6}
+.grok-history-menu-btn:hover{background:#263746;color:#d9f6ff}
+.grok-history-menu{position:absolute;z-index:80;right:4px;top:calc(100% - 2px);width:145px;padding:5px;border:1px solid #354456;border-radius:10px;background:#151e29;box-shadow:0 12px 30px #0009}
+.grok-history-menu button{width:100%;display:flex;align-items:center;gap:9px;padding:9px;border:0;border-radius:7px;background:transparent;color:#d5e1ed;text-align:left;font-size:11px}
+.grok-history-menu button:hover{background:#263746}
+.grok-history-menu button.danger{color:#ff9a9a}
+.grok-history-empty{padding:13px 8px}
+.grok-history-item.active .grok-history-open{color:#e5f8ff}
+.grok-messages .message-row.user .message-actions{justify-content:flex-end;margin-top:5px}
+.grok-messages .message-row.user .tiny-action{color:#88a7b8}
+.grok-messages .tiny-action.delete-message-action:hover{color:#ff9b9b;border-color:rgba(255,120,120,.25)}
+.flirty-toggle-row{margin-top:17px;padding-top:16px;border-top:1px solid var(--line);padding-bottom:0}
+.settings-history-actions{justify-content:flex-start}
+.settings-history-actions button{min-height:38px}
+@media(max-width:760px){.grok-history-list{max-height:calc(100dvh - 220px)}.grok-history-menu{right:3px}.grok-history-open{min-height:40px}}
