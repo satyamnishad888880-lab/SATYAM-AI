@@ -3,8 +3,8 @@ import { SpeechRecognition } from "@capacitor-community/speech-recognition";
 import { TextToSpeech } from "@capacitor-community/text-to-speech";
 
 export const VOICE_PROFILES=[
- {id:"hindi",label:"Hindi — warm",lang:"hi-IN",vibe:"Natural Hindi for everyday conversations"},
- {id:"hindi-clear",label:"Hindi — clear",lang:"hi-IN",vibe:"A slower, clearer Hindi delivery"},
+ {id:"auto",label:"SATYAM Auto",lang:"hi-IN",vibe:"Friendly installed voice for your language"},
+ {id:"hindi",label:"Hindi — India",lang:"hi-IN",vibe:"Natural Hindi for everyday conversations"},
  {id:"hinglish",label:"Hinglish — India",lang:"en-IN",vibe:"Indian English for mixed Hindi and English"},
  {id:"english-india",label:"English — India",lang:"en-IN",vibe:"Friendly Indian English"},
  {id:"english-us",label:"English — US",lang:"en-US",vibe:"Clear American English"},
