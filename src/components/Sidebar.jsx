@@ -1,17 +1,30 @@
-import { Search, MessageSquare, Settings2, Plus, UserRound, Clock3, X } from "lucide-react";
-import {useState} from "react";
+import { Search, MessageSquare, Settings2, Plus, UserRound, Clock3, X, MoreHorizontal, Pin, Pencil, Trash2 } from "lucide-react";
+import { useMemo, useState } from "react";
 
-export default function Sidebar({page,setPage,mobileNav,setMobileNav,language="en",onNewChat,onSearch,user}){
+export default function Sidebar({page,setPage,mobileNav,setMobileNav,language="en",onNewChat,onSearch,user,chats=[],activeChatId,onSelectChat,onRenameChat,onDeleteChat,onTogglePin}){
  const [query,setQuery]=useState("");
- const go=target=>{setPage(target);setMobileNav(false);};
+ const [menuId,setMenuId]=useState(null);
+ const filtered=useMemo(()=>chats.filter(chat=>chat.title.toLowerCase().includes(query.trim().toLowerCase())),[chats,query]);
+ const go=target=>{setPage(target);setMobileNav(false);setMenuId(null);};
+ const search=value=>{setQuery(value);onSearch?.(value);};
  return <aside className={`sidebar grok-sidebar ${mobileNav?"open":""}`}>
   <div className="grok-sidebar-brand"><span className="satyam-mark"><SatyamGlyph/></span><b>SATYAM <i>AI</i></b><button className="icon-btn close-nav" onClick={()=>setMobileNav(false)} aria-label="Close menu"><X/></button></div>
   <button className="grok-new-chat" onClick={()=>{onNewChat?.();go("Chat");}}><Plus size={17}/> New chat</button>
-  <label className="grok-search"><Search size={16}/><input value={query} onChange={event=>{setQuery(event.target.value);onSearch?.(event.target.value);}} placeholder="Search this chat"/></label>
+  <label className="grok-search"><Search size={16}/><input value={query} onChange={event=>search(event.target.value)} placeholder="Search chats"/></label>
   <div className="grok-side-label">WORKSPACE</div>
   <button className={page==="Chat"?"grok-side-item active":"grok-side-item"} onClick={()=>go("Chat")}><MessageSquare size={17}/> Chat</button>
-  <div className="grok-side-label">HISTORY</div>
-  <div className="grok-history-empty"><Clock3 size={16}/><span>No saved chats<br/><small>Private sessions are not stored.</small></span></div>
+  <div className="grok-side-label grok-history-heading"><span>HISTORY</span><small>{filtered.length}</small></div>
+  <div className="grok-history-list">
+   {filtered.length===0?<div className="grok-history-empty"><Clock3 size={16}/><span>{query?"No matching chats":"No saved chats yet"}<br/><small>{query?"Try another title":"Your chats stay on this device."}</small></span></div>:filtered.map(chat=><div className={`grok-history-item ${activeChatId===chat.id?"active":""}`} key={chat.id} onContextMenu={event=>{event.preventDefault();setMenuId(chat.id);}}>
+    <button className="grok-history-open" onClick={()=>{onSelectChat?.(chat.id);setMenuId(null);}} title={chat.title}><MessageSquare size={14}/><span>{chat.pinned&&<Pin size={11}/>} {chat.title}</span></button>
+    <button className="grok-history-menu-btn" aria-label={`Chat options for ${chat.title}`} onClick={()=>setMenuId(menuId===chat.id?null:chat.id)}><MoreHorizontal size={17}/></button>
+    {menuId===chat.id&&<div className="grok-history-menu">
+      <button onClick={()=>{onRenameChat?.(chat.id);setMenuId(null);}}><Pencil size={14}/> Rename</button>
+      <button onClick={()=>{onTogglePin?.(chat.id);setMenuId(null);}}><Pin size={14}/> {chat.pinned?"Unpin":"Pin"}</button>
+      <button className="danger" onClick={()=>{onDeleteChat?.(chat.id);setMenuId(null);}}><Trash2 size={14}/> Delete</button>
+    </div>}
+   </div>)}
+  </div>
   <div className="grok-sidebar-bottom">
    <button className="grok-profile" onClick={()=>go("Settings")}><span className="grok-avatar"><UserRound size={17}/></span><span><b>{user?.email||"Your profile"}</b><small>Account & preferences</small></span><Settings2 size={16}/></button>
   </div>
