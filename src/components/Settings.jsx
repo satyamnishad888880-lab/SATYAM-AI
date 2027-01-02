@@ -5,7 +5,7 @@ import {
   RefreshCw, LogOut, Eye, EyeOff, Check, Play, Pause, SkipBack, SkipForward, X,
   Volume2, Monitor, Moon, Sun, LockKeyhole, Smartphone, CircleHelp
 } from "lucide-react";
-import { VOICE_PROFILES, speakText, getDeviceVoices } from "../lib/voice.js";
+import { speakText, getDeviceVoices } from "../lib/voice.js";
 import { BUILT_IN_SKILLS } from "../lib/skills.js";
 
 const APP_VERSION = "0.2.0";
@@ -20,8 +20,8 @@ const GROUPS = [
 ];
 const TITLES = { appearance:"Appearance",haptics:"Haptics",language:"App language",advanced:"Advanced",key:"Gemini API key",customize:"Customize",skills:"Skills",mood:"Mood",voices:"Voice library",data:"Data controls",clear:"Clear all chats",privacy:"Privacy",terms:"Terms",version:"About SATYAM AI",update:"Check for update" };
 const VOICE_CHOICES = [
-  {id:"hindi",label:"Hindi — warm",lang:"hi-IN",description:"Natural Hindi for everyday conversations."},
-  {id:"hindi-clear",label:"Hindi — clear",lang:"hi-IN",description:"A slower, clearer Hindi delivery."},
+  {id:"auto",label:"SATYAM Auto",lang:"hi-IN",description:"Chooses a friendly installed voice for your language."},
+  {id:"hindi",label:"Hindi — India",lang:"hi-IN",description:"Natural Hindi for everyday conversations."},
   {id:"hinglish",label:"Hinglish — India",lang:"en-IN",description:"Indian English for mixed Hindi and English."},
   {id:"english-india",label:"English — India",lang:"en-IN",description:"Friendly Indian English."},
   {id:"english-us",label:"English — US",lang:"en-US",description:"Clear American English."},
