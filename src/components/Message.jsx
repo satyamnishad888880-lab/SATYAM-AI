@@ -6,7 +6,7 @@ function safeHref(value) {
   catch { return null; }
 }
 function renderInline(source,keyPrefix) {
-  const pattern=/(\\*\\*[^*]+\\*\\*|__[^_]+__|\\*[^*\\n]+\\*|_[^_\\n]+_|\\x60[^\\x60\\n]+\\x60|\\[[^\\]]+\\]\\(https?:\\/\\/[^\\s)]+\\)|https?:\\/\\/[^\\s]+)/g;
+  const pattern = /(\*\*[^*]+\*\*|__[^_]+__|\*[^*\n]+\*|_[^_\n]+_|\x60[^\x60\n]+\x60|\[[^\]]+\]\(https?:\/\/[^\s)]+\)|https?:\/\/[^\s]+)/g;
   const nodes=[];let last=0,match,index=0;
   while((match=pattern.exec(source))){if(match.index>last)nodes.push(source.slice(last,match.index));const token=match[0];
     if(token.startsWith("**")||token.startsWith("__"))nodes.push(<strong key={keyPrefix+index}>{token.slice(2,-2)}</strong>);
