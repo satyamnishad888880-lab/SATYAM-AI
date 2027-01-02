@@ -13,7 +13,7 @@ def test_chat_stream_is_authenticated_and_ephemeral(monkeypatch):
  settings.cache_clear()
  main=importlib.import_module("app.main")
  received=[]
- async def fake_stream_completion(message,response_style="adaptive",api_key=None,attachments=None):
+ async def fake_stream_completion(message,response_style="adaptive",api_key=None,attachments=None,custom_instructions=""):
   received.append({"key":api_key,"attachments":attachments or []})
   yield f"echo: {message or 'image'} [{response_style}]"
  monkeypatch.setattr(main,"stream_completion",fake_stream_completion)
