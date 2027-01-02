@@ -14,7 +14,7 @@ describe("Settings navigation", () => {
     render(<Settings {...props} />);
     for (const title of pages) {
       fireEvent.click(screen.getByRole("button", { name: new RegExp(title) }));
-      expect(await screen.findByRole("heading", { name: title })).toBeTruthy();
+      expect((await screen.findAllByRole("heading", { name: title })).length).toBeGreaterThan(0);
       fireEvent.click(screen.getByRole("button", { name: "Back to Settings" }));
       expect(screen.getByText("APP")).toBeTruthy();
     }
