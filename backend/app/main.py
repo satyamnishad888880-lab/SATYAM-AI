@@ -58,10 +58,16 @@ async def chat_stream(
             yield sse("done", {"type": "done"})
             yield "data: [DONE]\n\n"
         except ProviderFailure as failure:
-            if failure.invalid_key:
-                yield sse("error", {"type":"error","code":"INVALID_PROVIDER_KEY","message":"Bhai, Gemini API key sahi nahi lag rahi 😅 Settings mein key check karke dobara save karo."})
-            else:
-                yield sse("error", {"type":"error","code":"PROVIDER_ERROR","message":"Bhai, AI provider abhi response nahi de pa raha. Thodi der baad try karte hain."})
+            messages = {
+                "invalid_key": ("INVALID_PROVIDER_KEY", "Gemini API key invalid hai. Settings mein key check karke dobara save karo."),
+                "model": ("PROVIDER_MODEL_ERROR", "Gemini model ya request configuration valid nahi lag rahi. Provider model settings check karo."),
+                "quota": ("PROVIDER_QUOTA_EXCEEDED", "AI provider ki quota ya rate limit reach ho gayi hai. Thodi der baad try karo."),
+                "timeout": ("PROVIDER_TIMEOUT", "AI provider response mein zyada time le raha hai. Please retry karo."),
+                "unavailable": ("PROVIDER_UNAVAILABLE", "AI provider temporarily unavailable hai. Please thodi der baad retry karo."),
+                "request": ("PROVIDER_REQUEST_ERROR", "AI provider ne request reject ki. Provider configuration check karo."),
+            }
+            code, message = messages.get(failure.category, messages["request"])
+            yield sse("error", {"type": "error", "code": code, "message": message})
         except Exception as exc:
             logging.getLogger("satyam.provider").error(
                 "Unexpected chat stream failure exception_type=%s", type(exc).__name__

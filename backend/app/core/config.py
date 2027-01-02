@@ -4,7 +4,7 @@ class Settings(BaseSettings):
  supabase_url:str
  supabase_anon_key:str
  supabase_service_role_key:str
- llm_base_url:str="https://api.openai.com/v1"
+ gemini_base_url:str="https://generativelanguage.googleapis.com/v1beta/openai"\n gemini_model:str="gemini-2.5-flash"\n llm_base_url:str="https://api.openai.com/v1"
  llm_api_key:str
  llm_model:str="gpt-4o-mini"
  llm_max_output_tokens:int=2048
