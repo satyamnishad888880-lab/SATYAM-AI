@@ -19,8 +19,10 @@ export default function Chat({ activeChat, onChatUpdate, onDeleteMessage, flirty
   const abortRef=useRef(null);
   const bottomRef=useRef(null);
   const queuedSentRef=useRef("");
+  const activeIdRef=useRef(activeChat?.id || null);
 
   useEffect(()=>{bottomRef.current?.scrollIntoView({behavior:"smooth"});},[messages]);
+  useEffect(()=>{const nextId=activeChat?.id||null;if(nextId===activeIdRef.current)return;activeIdRef.current=nextId;if(nextId){setConversationId(nextId);setMessages(activeChat?.messages||[]);}else{setConversationId(makeId());setMessages([]);}setError(null);setNotice("");setLastRequest(null);},[activeChat?.id]);
   useEffect(()=>{if(messages.length)onChatUpdate?.(conversationId,messages);},[messages,conversationId,onChatUpdate]);
   useEffect(()=>{if(resetToken){setConversationId(makeId());setMessages([]);setError(null);setNotice("");setLastRequest(null);}},[resetToken]);
 
