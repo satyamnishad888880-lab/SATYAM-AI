@@ -4,12 +4,12 @@ import { useMemo, useState } from "react";
 export default function Sidebar({page,setPage,mobileNav,setMobileNav,language="en",onNewChat,onSearch,user,chats=[],activeChatId,onSelectChat,onRenameChat,onDeleteChat,onTogglePin}){
  const [query,setQuery]=useState("");
  const [menuId,setMenuId]=useState(null);
- const filtered=useMemo(()=>chats.filter(chat=>!query.trim() || chat.title.toLowerCase().includes(query.trim().toLowerCase()) || chat.messages.some(message=>message.content.toLowerCase().includes(query.trim().toLowerCase()))),[chats,query]);
+ const filtered=useMemo(()=>chats.filter(chat=>!query.trim() || chat.title.toLowerCase().includes(query.trim().toLowerCase()) || chat.messages.some(message=>message.content.toLowerCase().includes(query.trim().toLowerCase()))).sort((a,b)=>Number(b.pinned)-Number(a.pinned)||b.updatedAt-a.updatedAt),[chats,query]);
  const go=target=>{setPage(target);setMobileNav(false);setMenuId(null);};
  const search=value=>{setQuery(value);onSearch?.(value);};
  return <aside className={`sidebar grok-sidebar ${mobileNav?"open":""}`}>
   <div className="grok-sidebar-brand"><span className="satyam-mark"><SatyamGlyph/></span><b>SATYAM <i>AI</i></b><button className="icon-btn close-nav" onClick={()=>setMobileNav(false)} aria-label="Close menu"><X/></button></div>
-  <button className="grok-new-chat" onClick={()=>{onNewChat?.();go("Chat");}}><Plus size={17}/> New chat</button>
+  <button className="grok-new-chat" onClick={()=>{setQuery("");onSearch?.("");onNewChat?.();go("Chat");}}><Plus size={17}/> New chat</button>
   <label className="grok-search"><Search size={16}/><input value={query} onChange={event=>search(event.target.value)} placeholder="Search chats"/></label>
   <div className="grok-side-label">WORKSPACE</div>
   <button className={page==="Chat"?"grok-side-item active":"grok-side-item"} onClick={()=>go("Chat")}><MessageSquare size={17}/> Chat</button>
