@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft, ChevronRight, UserRound, Palette, Vibrate, Languages, SlidersHorizontal,
   KeyRound, Sparkles, AudioLines, Database, Trash2, Shield, FileText, Flag, Info,
