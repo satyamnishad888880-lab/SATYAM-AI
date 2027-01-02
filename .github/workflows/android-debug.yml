@@ -49,6 +49,8 @@ jobs:
         run: npm run check:android-env
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - name: Run ESLint no-undef checks
+        run: npm run lint
       - name: Run frontend unit tests
         run: npm run test:frontend
       - name: Build web assets
