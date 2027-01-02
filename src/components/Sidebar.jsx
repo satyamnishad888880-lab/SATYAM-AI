@@ -1,26 +1,19 @@
-import { AudioLines, BrainCircuit, Bot, LayoutDashboard, MessageSquare, X, LockKeyhole, Settings2 } from "lucide-react";
-import { translate as t } from "../lib/i18n.js";
+import { AudioLines, Search, MessageSquare, Settings2, Plus, UserRound, Clock3, X } from "lucide-react";
+import {useState} from "react";
 
-const nav = [
-  { label: "Overview", icon: LayoutDashboard }, { label: "Chat", icon: MessageSquare },
-  { label: "Agents", icon: Bot }, { label: "Memory", icon: BrainCircuit },
-  { label: "Settings", icon: Settings2 }
-];
-
-export default function Sidebar({ page, setPage, mobileNav, setMobileNav, language = "en" }) {
-  return <aside className={`sidebar ${mobileNav ? "open" : ""}`}>
-    <div className="brand"><div className="brand-mark"><AudioLines size={22}/></div>
-      <div><strong>SATYAM<span> AI</span></strong><small>PERSONAL INTELLIGENCE</small></div>
-      <button className="icon-btn close-nav" onClick={() => setMobileNav(false)} aria-label={t(language,"close")}><X/></button>
-    </div>
-    <div className="workspace-label">{t(language,"workspace")}</div>
-    <nav>{nav.map(({label, icon: Icon}) => <button key={label} className={`nav-item ${page === label ? "active" : ""}`}
-      onClick={() => { setPage(label); setMobileNav(false); }}><Icon size={18}/><span>{t(language,label.toLowerCase())}</span>{page === label && <i/>}</button>)}</nav>
-    <div className="side-divider"/><div className="workspace-label">{t(language,"system")}</div>
-    <div className="system-row"><span className="status-dot green"/> {t(language,"dashboardLoaded")}</div>
-    <div className="system-row"><LockKeyhole size={14}/> {t(language,"deviceActionsLocked")}</div>
-    <div className="sidebar-bottom"><div className="creator-avatar">SN</div>
-      <div className="creator-copy"><strong>{t(language,"createdBy")}</strong><span>Satyam Nishad</span></div>
-    </div>
-  </aside>;
+export default function Sidebar({page,setPage,mobileNav,setMobileNav,language="en",onNewChat,onSearch,user}){
+ const [query,setQuery]=useState("");
+ const go=target=>{setPage(target);setMobileNav(false);};
+ return <aside className={`sidebar grok-sidebar ${mobileNav?"open":""}`}>
+  <div className="grok-sidebar-brand"><span className="satyam-mark"><AudioLines size={22}/></span><b>SATYAM <i>AI</i></b><button className="icon-btn close-nav" onClick={()=>setMobileNav(false)} aria-label="Close menu"><X/></button></div>
+  <button className="grok-new-chat" onClick={()=>{onNewChat?.();go("Chat");}}><Plus size={17}/> New chat</button>
+  <label className="grok-search"><Search size={16}/><input value={query} onChange={event=>{setQuery(event.target.value);onSearch?.(event.target.value);}} placeholder="Search this chat"/></label>
+  <div className="grok-side-label">WORKSPACE</div>
+  <button className={page==="Chat"?"grok-side-item active":"grok-side-item"} onClick={()=>go("Chat")}><MessageSquare size={17}/> Chat</button>
+  <div className="grok-side-label">HISTORY</div>
+  <div className="grok-history-empty"><Clock3 size={16}/><span>No saved chats<br/><small>Private sessions are not stored.</small></span></div>
+  <div className="grok-sidebar-bottom">
+   <button className="grok-profile" onClick={()=>go("Settings")}><span className="grok-avatar"><UserRound size={17}/></span><span><b>{user?.email||"Your profile"}</b><small>Account & preferences</small></span><Settings2 size={16}/></button>
+  </div>
+ </aside>;
 }
