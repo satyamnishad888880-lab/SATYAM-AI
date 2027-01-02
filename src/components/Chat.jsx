@@ -48,7 +48,9 @@ export default function Chat({ activeChat, onChatUpdate, onDeleteMessage, flirty
 
   const send=(message,attachments=[])=>{
     const clean=String(message||"").trim();if(busy||(!clean&&!attachments.length))return;
-    const request={conversationId,message:clean,attachments,responseStyle:flirtyEnabled?"flirty":responseStyle,assistantId:makeId()};
+    const customInstructions=(()=>{try{return localStorage.getItem("satyam-ai-custom-instructions")||"";}catch{return "";}})();
+    const customMode=(()=>{try{return localStorage.getItem("satyam-ai-custom-mode")||"custom";}catch{return "custom";}})();
+    const request={conversationId,message:clean,attachments,responseStyle:flirtyEnabled?"flirty":customMode==="formal"?"formal":customMode==="concise"?"concise":responseStyle,customInstructions,assistantId:makeId()};
     setLastRequest(request);
     setMessages(current=>[...current,{id:makeId(),role:"user",content:clean||"Please inspect the attached image."}]);
     if(!byokKey){onNeedKey?.({message:clean,attachments});setNotice("");return;}
@@ -60,7 +62,8 @@ export default function Chat({ activeChat, onChatUpdate, onDeleteMessage, flirty
     const marker=queuedMessage.id||queuedMessage.message+"-"+(queuedMessage.attachments?.length||0);
     if(queuedSentRef.current===marker)return;
     queuedSentRef.current=marker;
-    const request={conversationId,message:queuedMessage.message||"",attachments:queuedMessage.attachments||[],responseStyle:flirtyEnabled?"flirty":responseStyle,assistantId:makeId()};
+    const customInstructions=(()=>{try{return localStorage.getItem("satyam-ai-custom-instructions")||"";}catch{return "";}})();
+    const request={conversationId,message:queuedMessage.message||"",attachments:queuedMessage.attachments||[],responseStyle:flirtyEnabled?"flirty":responseStyle,customInstructions,assistantId:makeId()};
     setMessages(current=>[...current,{id:makeId(),role:"user",content:request.message||"Please inspect the attached image."}]);
     setLastRequest(request);onQueuedMessageConsumed?.();runRequest(request);
   },[byokKey,queuedMessage]);
