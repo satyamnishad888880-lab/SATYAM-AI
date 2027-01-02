@@ -50,7 +50,7 @@ export default function Chat({ activeChat, onChatUpdate, onDeleteMessage, flirty
     const clean=String(message||"").trim();if(busy||(!clean&&!attachments.length))return;
     const customInstructions=(()=>{try{return localStorage.getItem("satyam-ai-custom-instructions")||"";}catch{return "";}})();
     const customMode=(()=>{try{return localStorage.getItem("satyam-ai-custom-mode")||"custom";}catch{return "custom";}})();
-    const request={conversationId,message:clean,attachments,responseStyle:flirtyEnabled?"flirty":customMode==="formal"?"formal":customMode==="concise"?"concise":responseStyle,customInstructions,assistantId:makeId()};
+    const request={conversationId,message:clean,attachments,responseStyle:flirtyEnabled?"flirty":responseStyle,customInstructions,assistantId:makeId()};
     setLastRequest(request);
     setMessages(current=>[...current,{id:makeId(),role:"user",content:clean||"Please inspect the attached image."}]);
     if(!byokKey){onNeedKey?.({message:clean,attachments});setNotice("");return;}
