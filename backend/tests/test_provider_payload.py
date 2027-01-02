@@ -47,7 +47,7 @@ def test_gemini_payload_uses_native_content_and_image_parts():
     assert "Use short headings." in payload["systemInstruction"]["parts"][0]["text"]
     parts = payload["contents"][0]["parts"]
     assert parts[0] == {"text": "Describe this"}
-    assert parts[1] == {"inline_data": {"mime_type": "image/png", "data": "aGVsbG8="}}
+    assert parts[1] == {"inlineData": {"mimeType": "image/png", "data": "aGVsbG8="}}
 
 
 def test_openai_compatible_payload_preserves_existing_contract():

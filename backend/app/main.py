@@ -22,12 +22,17 @@ app.add_middleware(
 async def log_provider_configuration():
     # Provider endpoint/model are operational metadata; never log credentials.
     import logging
-    parsed = urlsplit(config.llm_base_url)
-    safe_base_url = f"{parsed.scheme}://{parsed.hostname or 'configured'}{parsed.path}"
-    logging.getLogger("satyam.provider").info(
-        "LLM provider configured base_url=%s model=%s",
-        safe_base_url, config.llm_model
-    )
+    logger = logging.getLogger("satyam.provider")
+    for provider_name, base_url, model in (
+        ("Gemini BYOK", config.gemini_base_url, config.gemini_model),
+        ("Server LLM", config.llm_base_url, config.llm_model),
+    ):
+        parsed = urlsplit(base_url)
+        safe_base_url = f"{parsed.scheme}://{parsed.hostname or 'configured'}{parsed.path}"
+        logger.info(
+            "Provider configured name=%s base_url=%s model=%s",
+            provider_name, safe_base_url, model,
+        )
 
 @app.on_event("shutdown")
 async def shutdown_provider_client():

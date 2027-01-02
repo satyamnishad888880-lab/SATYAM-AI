@@ -147,8 +147,8 @@ def build_gemini_payload(message, response_style, attachments, max_output_tokens
         parts.append({"text": message})
     for item in attachments or []:
         parts.append({
-            "inline_data": {
-                "mime_type": item.mime_type,
+            "inlineData": {
+                "mimeType": item.mime_type,
                 "data": item.content_base64,
             }
         })
