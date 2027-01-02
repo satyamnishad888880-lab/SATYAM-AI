@@ -16,7 +16,13 @@ export function toApiError(error) {
   if (typeof navigator !== "undefined" && !navigator.onLine) {
     return new ApiError("Internet connection lost. Check your network and retry.", { code: "OFFLINE", retryable: true });
   }
-  return new ApiError(error?.message || "Something went wrong. Please try again.", { code: "NETWORK", retryable: true });
+  const message = String(error?.message || "");
+  if (error?.name === "TypeError" || /failed to fetch|networkerror|load failed/i.test(message)) {
+    return new ApiError("SATYAM backend se connection nahi ho paaya. Internet aur backend availability check karke retry karo.", {
+      code: "BACKEND_CONNECTION_FAILED", retryable: true
+    });
+  }
+  return new ApiError(message || "Something went wrong. Please try again.", { code: "NETWORK", retryable: true });
 }
 
 export function errorFromResponse(status, body = {}) {
