@@ -49,7 +49,7 @@ export default function Message({message,onRetry,onSpeak,onDelete,onEdit}){
  const selectText=()=>{const selection=window.getSelection();const range=document.createRange();if(bodyRef.current){range.selectNodeContents(bodyRef.current);selection.removeAllRanges();selection.addRange(range);}setMenu(false);};
  const beginPress=()=>{longPressRef.current=false;timerRef.current=setTimeout(()=>{longPressRef.current=true;setMenu(true);},520);};
  const endPress=()=>{if(timerRef.current)clearTimeout(timerRef.current);};
- const contextMenu=e=>{e.preventDefault();setMenu(v=>!v);};
+ const contextMenu=e=>{e.preventDefault();setMenu(true);};
  const speak=async()=>{if(message.content)try{await onSpeak?.(message.content);}catch{}};
  return <div className={`message-row ${message.role}`} onContextMenu={contextMenu} onTouchStart={beginPress} onTouchEnd={endPress} onTouchMove={endPress}>
   {isAssistant&&<div className="message-avatar"><AudioLines size={16}/></div>}
