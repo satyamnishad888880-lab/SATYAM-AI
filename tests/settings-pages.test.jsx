@@ -12,8 +12,8 @@ const pages = [["Appearance","Appearance"],["Haptics","Haptics"],["App language"
 describe("Settings navigation", () => {
   it("opens every Settings page from the hub and returns with Back", async () => {
     render(<Settings {...props} />);
-    for (const title of pages) {
-      fireEvent.click(screen.getByRole("button", { name: new RegExp(title) }));
+    for (const [label, title] of pages) {
+      fireEvent.click(screen.getByRole("button", { name: new RegExp(label) }));
       expect((await screen.findAllByRole("heading", { name: title })).length).toBeGreaterThan(0);
       fireEvent.click(screen.getByRole("button", { name: "Back to Settings" }));
       expect(screen.getByText("APP")).toBeTruthy();
