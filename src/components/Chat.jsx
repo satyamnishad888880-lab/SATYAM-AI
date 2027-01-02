@@ -1,109 +1,95 @@
 import { useEffect, useRef, useState } from "react";
-import { AlertCircle, KeyRound, RotateCcw, Volume2, X, Eye, EyeOff } from "lucide-react";
+import { ArrowUp, AudioLines, Check, ChevronDown, Mic, Plus, Search, Send, Settings2, Volume2, X } from "lucide-react";
 import Message from "./Message.jsx";
 import Composer from "./Composer.jsx";
 import { streamChat } from "../lib/api.js";
 import { speakText } from "../lib/voice.js";
 import { toApiError } from "../lib/errors.js";
-import { SATYAM_IDENTITY } from "../lib/personality.js";
-import { translate as t } from "../lib/i18n.js";
 
-function makeId() {
-  return globalThis.crypto?.randomUUID?.() || "conv-" + Date.now() + "-" + Math.random().toString(36).slice(2);
-}
+function makeId() { return globalThis.crypto?.randomUUID?.() || "chat-" + Date.now() + "-" + Math.random().toString(36).slice(2); }
+const SUGGESTIONS = ["Help me plan my day","Explain a difficult topic simply","Write something creative","Help me debug my code"];
 
-export default function Chat({ byokKey, setByokKey, responseStyle, setResponseStyle, voiceProfile, initialDraft, onInitialDraftConsumed, haptics, language = "en" }) {
-  const [conversationId, setConversationId] = useState(makeId);
-  const [messages, setMessages] = useState([
-    { id: "welcome", role: "assistant", content: SATYAM_IDENTITY + " Backend connect hone ke baad main streaming chat ke liye ready hoon." }
-  ]);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(null);
-  const [notice, setNotice] = useState("");
-  const [lastRequest, setLastRequest] = useState(null);
-  const [keyDraft, setKeyDraft] = useState("");
-  const [keyModalOpen, setKeyModalOpen] = useState(false);
-  const [showKeyDraft, setShowKeyDraft] = useState(false);
-  const abortRef = useRef(null);
-  const bottomRef = useRef(null);
+export default function Chat({ byokKey, responseStyle, setResponseStyle, voiceProfile, initialDraft, onInitialDraftConsumed, haptics, language="en", onOpenSettings, onNeedKey, queuedMessage, onQueuedMessageConsumed, resetToken=0, searchQuery="" }) {
+  const [conversationId,setConversationId]=useState(makeId);
+  const [messages,setMessages]=useState([]);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState(null);
+  const [notice,setNotice]=useState("");
+  const [lastRequest,setLastRequest]=useState(null);
+  const abortRef=useRef(null);
+  const bottomRef=useRef(null);
+  const queuedSentRef=useRef("");
 
-  useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
+  useEffect(()=>{bottomRef.current?.scrollIntoView({behavior:"smooth"});},[messages]);
+  useEffect(()=>{if(resetToken){setConversationId(makeId());setMessages([]);setError(null);setNotice("");setLastRequest(null);}},[resetToken]);
 
-  const runRequest = async (request) => {
-    const controller = new AbortController();
-    abortRef.current = controller;
-    setBusy(true);
-    setError(null);
-    setNotice("");
-    setMessages(current => [...current, { id: request.assistantId, role: "assistant", content: "", streaming: true }]);
-    try {
-      for await (const event of streamChat({ ...request, apiKey: byokKey, signal: controller.signal })) {
-        if (event.type === "text_delta" || event.type === "delta" || event.type === "message") {
-          const delta = event.delta ?? event.text ?? event.content ?? "";
-          if (delta) setMessages(current => current.map(item => item.id === request.assistantId
-            ? { ...item, content: item.content + delta, streaming: true } : item));
-        } else if (event.type === "tool_status") {
-          setNotice(event.message || event.status || "SATYAM is using a tool…");
-        } else if (event.type === "message_complete" || event.type === "done") {
-          setMessages(current => current.map(item => item.id === request.assistantId ? { ...item, streaming: false } : item));
-        } else if (event.type === "error") {
-          throw new Error(event.message || "The assistant reported an error.");
-        }
+  const runRequest=async request=>{
+    if(!byokKey){onNeedKey?.({message:request.message,attachments:request.attachments});return;}
+    const controller=new AbortController();abortRef.current=controller;setBusy(true);setError(null);setNotice("");
+    setMessages(current=>[...current,{id:request.assistantId,role:"assistant",content:"",streaming:true}]);
+    try{
+      for await(const event of streamChat({...request,apiKey:byokKey,signal:controller.signal})){
+        if(["text_delta","delta","message"].includes(event.type)){const delta=event.delta??event.text??event.content??"";if(delta)setMessages(current=>current.map(item=>item.id===request.assistantId?{...item,content:item.content+delta,streaming:true}:item));}
+        else if(event.type==="done"||event.type==="message_complete")setMessages(current=>current.map(item=>item.id===request.assistantId?{...item,streaming:false}:item));
+        else if(event.type==="error")throw Object.assign(new Error(event.message||"Generation failed."),{code:event.code||"GENERATION_FAILED"});
       }
-      setMessages(current => current.map(item => item.id === request.assistantId ? { ...item, streaming: false } : item));
-      if (haptics && typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(18);
-    } catch (caught) {
-      const normalized = toApiError(caught);
-      setMessages(current => current.map(item => item.id === request.assistantId ? { ...item, streaming: false } : item));
-      if (normalized.code === "ABORTED" || controller.signal.aborted) {
-        setNotice(t(language,"generationStopped"));
-      } else {
-        setError(normalized);
-      }
-    } finally {
-      if (abortRef.current === controller) abortRef.current = null;
-      setBusy(false);
-    }
+      setMessages(current=>current.map(item=>item.id===request.assistantId?{...item,streaming:false}:item));
+      if(haptics&&navigator.vibrate)navigator.vibrate(18);
+    }catch(caught){
+      const normalized=toApiError(caught);
+      setMessages(current=>current.map(item=>item.id===request.assistantId?{...item,streaming:false}:item));
+      if(normalized.code==="ABORTED"||controller.signal.aborted)setNotice("Generation stopped.");
+      else setError(normalized);
+    }finally{if(abortRef.current===controller)abortRef.current=null;setBusy(false);}
   };
 
-  const send = (message, attachments) => {
-    const request = {
-      conversationId,
-      message,
-      attachments,
-      responseStyle,
-      assistantId: makeId()
-    };
+  const send=(message,attachments=[])=>{
+    const clean=String(message||"").trim();if(busy||(!clean&&!attachments.length))return;
+    const request={conversationId,message:clean,attachments,responseStyle,assistantId:makeId()};
     setLastRequest(request);
-    setMessages(current => [...current, { id: makeId(), role: "user", content: message || "Please inspect the attached file." }]);
+    setMessages(current=>[...current,{id:makeId(),role:"user",content:clean||"Please inspect the attached image."}]);
+    if(!byokKey){onNeedKey?.({message:clean,attachments});setNotice("");return;}
     runRequest(request);
   };
 
-  const retry = () => {
-    if (!lastRequest || busy) return;
-    setMessages(current => current.filter(item => item.id !== lastRequest.assistantId));
-    runRequest(lastRequest); // A retry is a new, non-deduplicated generation.
-  };
+  useEffect(()=>{
+    if(!byokKey||!queuedMessage)return;
+    const marker=queuedMessage.id||queuedMessage.message+"-"+(queuedMessage.attachments?.length||0);
+    if(queuedSentRef.current===marker)return;
+    queuedSentRef.current=marker;
+    const request={conversationId,message:queuedMessage.message||"",attachments:queuedMessage.attachments||[],responseStyle,assistantId:makeId()};
+    setMessages(current=>[...current,{id:makeId(),role:"user",content:request.message||"Please inspect the attached image."}]);
+    setLastRequest(request);onQueuedMessageConsumed?.();runRequest(request);
+  },[byokKey,queuedMessage]);
 
-  const stop = () => abortRef.current?.abort();
-  const speakLatest = () => {
-    const latest = [...messages].reverse().find(item => item.role === "assistant" && item.content);
-    if (!latest || !speakText(latest.content, { voiceProfile })) setNotice(t(language,"speechUnavailable"));
-  };
+  useEffect(()=>{if(initialDraft){send(initialDraft,[]);onInitialDraftConsumed?.();}},[initialDraft]);
+  const retry=()=>{if(lastRequest&&!busy){setMessages(current=>current.filter(item=>item.id!==lastRequest.assistantId));runRequest({...lastRequest,assistantId:makeId()});}};
+  const speakLatest=async()=>{const latest=[...messages].reverse().find(item=>item.role==="assistant"&&item.content);if(!latest)return;try{const ok=await speakText(latest.content,{voiceProfile});if(!ok)setNotice("Speech output is not available on this device.");}catch{setNotice("Could not start device speech output.");}};
+  const stop=()=>abortRef.current?.abort();
+  const visibleMessages=searchQuery?messages.filter(item=>item.content?.toLowerCase().includes(searchQuery.toLowerCase())):messages;
 
-  return <section className="chat-panel">
-    <div className="section-heading"><div><div className="eyebrow">{t(language,"conversation")}</div><h1>{t(language,"talkToSatyam")}</h1><p>{t(language,"ephemeral")}</p></div>
-      <div className="chat-header-actions"><label className="style-chip">{t(language,"vibe")} <select aria-label="Optional response style" value={responseStyle} onChange={event => setResponseStyle(event.target.value)}><option value="adaptive">{t(language,"adaptive")}</option><option value="concise">{t(language,"quick")}</option><option value="detailed">{t(language,"detailed")}</option><option value="technical">{t(language,"technical")}</option><option value="focused">{t(language,"focused")}</option><option value="playful">{t(language,"playful")}</option><option value="flirty">{t(language,"flirty")}</option></select></label><button className={byokKey ? "key-btn active" : "key-btn"} onClick={() => { setKeyDraft(""); setShowKeyDraft(false); setKeyModalOpen(true); }} aria-label={t(language,"useApiKey")} title={byokKey ? "Your API key is active for this session" : t(language,"useApiKey")}><KeyRound size={15}/>{byokKey && <span>BYOK</span>}</button><button className="secondary-btn" onClick={() => { if (!busy) { setConversationId(makeId()); setMessages([{id:"welcome",role:"assistant",content:SATYAM_IDENTITY}]); setLastRequest(null); setError(null); setNotice(""); } }}>{t(language,"newChat")}</button></div>
+  return <section className="grok-chat">
+    <header className="grok-topbar">
+      <div className="grok-brand"><span className="satyam-mark"><AudioLines size={22}/></span><span>SATYAM <i>AI</i></span></div>
+      <div className="grok-top-actions"><span className="private-pill">PRIVATE SESSION</span><button className="grok-icon-btn" onClick={onOpenSettings} aria-label="Settings"><Settings2 size={18}/></button></div>
+    </header>
+    <div className="grok-scroll">
+      {messages.length===0&&!searchQuery?<div className="grok-home">
+        <div className="grok-home-logo"><div className="satyam-orb"><AudioLines size={46}/></div><span>SATYAM <i>AI</i></span></div>
+        <h1>{byokKey?"What can I help with?":"Namaste. Main SATYAM AI hoon."}</h1>
+        <p>{byokKey?"Your private AI workspace is ready. Ask me anything.":"Apni Gemini API key save karke chat shuru karein."}</p>
+        {!byokKey&&<div className="grok-key-prompt"><p>Bhai, pehle apni Gemini API key daal do 🔑 Settings mein jaakar paste karo, phir baat karte hain!</p><button onClick={onOpenSettings}>Add key <ArrowUp size={15}/></button><a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Get a Gemini API key ↗</a></div>}
+        <div className="grok-suggestions">{SUGGESTIONS.map(item=><button key={item} onClick={()=>send(item)}>{item}<ArrowUp size={14}/></button>)}</div>
+      </div>:<div className="grok-messages" aria-live="polite">
+        {searchQuery&&<div className="grok-search-note"><Search size={14}/> Search results in this chat · {visibleMessages.length}</div>}
+        {visibleMessages.map(item=><Message key={item.id} message={item}/>)}
+        <div ref={bottomRef}/>
+      </div>}
     </div>
-    {keyModalOpen && <div className="key-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setKeyModalOpen(false); }}><section className="key-modal" role="dialog" aria-modal="true" aria-labelledby="byok-title"><div className="key-modal-head"><div><div className="eyebrow">OPTIONAL · BRING YOUR OWN KEY</div><h2 id="byok-title">{t(language,"useApiKey")}</h2></div><button className="key-close" onClick={() => setKeyModalOpen(false)} aria-label={t(language,"close")}><X size={17}/></button></div><p>{t(language,"keyIntro")}</p><label className="key-input-label" htmlFor="byok-api-key">{t(language,"providerKey")}</label><div className="key-input-row"><input id="byok-api-key" className="key-input" type={showKeyDraft ? "text" : "password"} autoComplete="off" spellCheck="false" placeholder={byokKey ? t(language,"replaceKey") : t(language,"pasteKey")} value={keyDraft} onChange={event => setKeyDraft(event.target.value)} /><button className="key-reveal-btn" type="button" onClick={() => setShowKeyDraft(value => !value)} aria-label={showKeyDraft ? t(language,"hideKey") : t(language,"revealKey")}>{showKeyDraft ? <EyeOff size={16}/> : <Eye size={16}/>}</button></div><div className="key-security-note"><span className="status-dot green"/> {t(language,"keyStored")}</div><div className="key-modal-actions"><button className="secondary-btn" onClick={() => { setByokKey(""); setKeyDraft(""); setKeyModalOpen(false); }}>{t(language,"clearKey")}</button><button className="primary-btn" disabled={!keyDraft.trim()} onClick={() => { setByokKey(keyDraft.trim()); setKeyDraft(""); setKeyModalOpen(false); }}>{t(language,"saveKey")}</button></div></section></div>}
-    <div className="chat-window" aria-live="polite">
-      {messages.map(message => <Message key={message.id} message={message}/>)}
-      <div ref={bottomRef}/>
-    </div>
-    {error && <div className="error-panel" role="alert"><AlertCircle size={17}/><div><strong>{error.message}</strong><small>{error.code}{error.status ? " · HTTP " + error.status : ""}</small></div>
-      {error.retryable && <button className="secondary-btn" onClick={retry} disabled={busy}><RotateCcw size={14}/> Retry</button>}</div>}
-    {notice && <div className="chat-notice">{notice}{notice.toLowerCase().includes("stopped") && lastRequest && <button className="retry-inline" onClick={retry} disabled={busy}><RotateCcw size={12}/> Retry prompt</button>}</div>}
-    <Composer onSend={send} onStop={stop} busy={busy} onNotice={setNotice} initialDraft={initialDraft} onInitialDraftConsumed={onInitialDraftConsumed} language={language}/>
-    <div className="composer-foot"><span>Ephemeral session · no chat history saved</span><button className="voice-btn" onClick={speakLatest}><Volume2 size={14}/> Speak latest</button></div>
+    {messages.length>0&&!byokKey&&<div className="grok-inline-key"><span>Bhai, pehle apni Gemini API key daal do 🔑 Settings mein jaakar paste karo, phir baat karte hain!</span><button onClick={onOpenSettings}>Add key</button><a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Get key ↗</a></div>}
+    {error&&<div className="grok-error" role="alert"><span>{error.message}</span><button onClick={retry} disabled={!error.retryable||busy}>Retry</button></div>}
+    {notice&&<div className="grok-notice">{notice}</div>}
+    <Composer onSend={send} onStop={stop} busy={busy} onNotice={setNotice} initialDraft={initialDraft} onInitialDraftConsumed={onInitialDraftConsumed} language={language} responseStyle={responseStyle} setResponseStyle={setResponseStyle} onSpeak={speakLatest}/>
+    <div className="grok-footer">Chats are temporary · Not saved to history</div>
   </section>;
 }
