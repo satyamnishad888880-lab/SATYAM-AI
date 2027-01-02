@@ -53,6 +53,8 @@ jobs:
         run: npm run lint
       - name: Run frontend unit tests
         run: npm run test:frontend
+      - name: Test Settings page navigation
+        run: npm run test:settings
       - name: Build web assets
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || vars.VITE_SUPABASE_URL }}
