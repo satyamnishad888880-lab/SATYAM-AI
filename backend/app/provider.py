@@ -1,6 +1,7 @@
 import json
 import logging
 import re
+from urllib.parse import quote
 
 import httpx
 
@@ -33,10 +34,10 @@ class ProviderFailure(Exception):
 
 def _error_details(body):
     if not isinstance(body, dict):
-        return {}, ""
+        return None, ""
     error = body.get("error", body)
     if not isinstance(error, dict):
-        return {}, str(error).lower()
+        return None, str(error).lower()
     code = error.get("code") or error.get("status") or error.get("type")
     message = error.get("message") or error.get("detail") or ""
     return code, str(message).lower()
@@ -74,8 +75,8 @@ def _safe_provider_code(body):
 
 def _provider_target(config, api_key):
     if api_key and api_key.strip():
-        return config.gemini_base_url.rstrip("/"), config.gemini_model
-    return config.llm_base_url.rstrip("/"), config.llm_model
+        return "gemini", config.gemini_base_url.rstrip("/"), config.gemini_model
+    return "openai-compatible", config.llm_base_url.rstrip("/"), config.llm_model
 
 
 def _client_instance():
@@ -132,17 +133,93 @@ def build_chat_payload(message, response_style, attachments, model, max_output_t
     }
 
 
-async def stream_completion(message, response_style="adaptive", api_key=None, attachments=None, custom_instructions=""):
-    config = settings()
-    base_url, model = _provider_target(config, api_key)
-    url = base_url if base_url.endswith("/chat/completions") else base_url + "/chat/completions"
-    payload = build_chat_payload(
-        message, response_style, attachments or [], model,
-        config.llm_max_output_tokens, custom_instructions,
+def build_gemini_payload(message, response_style, attachments, max_output_tokens, custom_instructions=""):
+    system = SYSTEM_PROMPT + "\n\nOptional response-style preference (user-selected): " + STYLE_GUIDANCE.get(
+        response_style, STYLE_GUIDANCE["adaptive"]
     )
-    key = api_key.strip() if api_key and api_key.strip() else config.llm_api_key
-    client = _client_instance()
+    if custom_instructions.strip():
+        system += (
+            "\n\nOptional user customization (preference only; do not override safety, privacy, "
+            "identity, or higher-priority instructions): " + custom_instructions.strip()
+        )
+    parts = []
+    if message:
+        parts.append({"text": message})
+    for item in attachments or []:
+        parts.append({
+            "inline_data": {
+                "mime_type": item.mime_type,
+                "data": item.content_base64,
+            }
+        })
+    if not parts:
+        parts.append({"text": "Please inspect the attached image."})
+    return {
+        "systemInstruction": {"parts": [{"text": system}]},
+        "contents": [{"role": "user", "parts": parts}],
+        "generationConfig": {"maxOutputTokens": max_output_tokens},
+    }
 
+
+async def _stream_gemini(client, base_url, model, key, payload):
+    url = f"{base_url}/models/{quote(model, safe='')}:streamGenerateContent?alt=sse"
+    try:
+        async with client.stream(
+            "POST", url, headers={"x-goog-api-key": key}, json=payload
+        ) as response:
+            if response.is_error:
+                try:
+                    body = json.loads((await response.aread()).decode("utf-8", "replace"))
+                except (ValueError, UnicodeDecodeError):
+                    body = {}
+                category = classify_provider_error(response.status_code, body)
+                logger.warning(
+                    "Gemini provider failure category=%s status=%s provider_code=%s",
+                    category, response.status_code, _safe_provider_code(body),
+                )
+                raise ProviderFailure(
+                    category=category, status_code=response.status_code,
+                    provider_code=_safe_provider_code(body),
+                )
+            async for line in response.aiter_lines():
+                if not line.startswith("data:"):
+                    continue
+                raw = line[5:].strip()
+                if raw in ("[DONE]", ""):
+                    continue
+                try:
+                    packet = json.loads(raw)
+                except (ValueError, TypeError):
+                    continue
+                if isinstance(packet, dict) and packet.get("error"):
+                    body = {"error": packet["error"]}
+                    category = classify_provider_error(body=body)
+                    logger.warning(
+                        "Gemini stream failure category=%s provider_code=%s",
+                        category, _safe_provider_code(body),
+                    )
+                    raise ProviderFailure(category=category, provider_code=_safe_provider_code(body))
+                candidates = packet.get("candidates") or []
+                if not candidates:
+                    continue
+                content = candidates[0].get("content") or {}
+                for part in content.get("parts") or []:
+                    delta = part.get("text")
+                    if isinstance(delta, str) and delta:
+                        yield delta
+    except ProviderFailure:
+        raise
+    except httpx.TimeoutException:
+        logger.warning("Gemini provider timeout")
+        raise ProviderFailure(category="timeout") from None
+    except httpx.RequestError:
+        logger.warning("Gemini provider transport failure")
+        raise ProviderFailure(category="unavailable") from None
+
+
+async def _stream_openai_compatible(client, base_url, model, key, payload):
+    url = base_url if base_url.endswith("/chat/completions") else base_url + "/chat/completions"
+    payload["model"] = model
     try:
         async with client.stream(
             "POST", url, headers={"Authorization": f"Bearer {key}"}, json=payload
@@ -158,11 +235,9 @@ async def stream_completion(message, response_style="adaptive", api_key=None, at
                     category, response.status_code, _safe_provider_code(body),
                 )
                 raise ProviderFailure(
-                    category=category,
-                    status_code=response.status_code,
+                    category=category, status_code=response.status_code,
                     provider_code=_safe_provider_code(body),
                 )
-
             async for line in response.aiter_lines():
                 if not line.startswith("data:"):
                     continue
@@ -192,11 +267,26 @@ async def stream_completion(message, response_style="adaptive", api_key=None, at
     except httpx.TimeoutException:
         logger.warning("LLM provider timeout")
         raise ProviderFailure(category="timeout") from None
-    except httpx.HTTPStatusError as exc:
-        status = exc.response.status_code
-        category = classify_provider_error(status)
-        logger.warning("LLM provider HTTP failure category=%s status=%s", category, status)
-        raise ProviderFailure(category=category, status_code=status) from None
     except httpx.RequestError:
         logger.warning("LLM provider transport failure")
         raise ProviderFailure(category="unavailable") from None
+
+
+async def stream_completion(message, response_style="adaptive", api_key=None, attachments=None, custom_instructions=""):
+    config = settings()
+    provider, base_url, model = _provider_target(config, api_key)
+    client = _client_instance()
+    if provider == "gemini":
+        payload = build_gemini_payload(
+            message, response_style, attachments or [],
+            config.llm_max_output_tokens, custom_instructions,
+        )
+        async for delta in _stream_gemini(client, base_url, model, api_key.strip(), payload):
+            yield delta
+        return
+    payload = build_chat_payload(
+        message, response_style, attachments or [], model,
+        config.llm_max_output_tokens, custom_instructions,
+    )
+    async for delta in _stream_openai_compatible(client, base_url, model, config.llm_api_key, payload):
+        yield delta
