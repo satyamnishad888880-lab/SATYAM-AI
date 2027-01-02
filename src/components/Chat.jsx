@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowUp, Menu, Search, Settings2 } from "lucide-react";
+import { ArrowUp, Menu, Search } from "lucide-react";
 import Message from "./Message.jsx";
 import Composer from "./Composer.jsx";
 import { streamChat } from "../lib/api.js";
