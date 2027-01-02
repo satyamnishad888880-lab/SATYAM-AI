@@ -97,7 +97,8 @@ export default function Chat({ activeChat, onChatUpdate, onDeleteMessage, flirty
     {error&&<div className="grok-error" role="alert"><span>{error.message}</span><button onClick={()=>lastRequest&&retryFor(lastRequest.assistantId)} disabled={!lastRequest||busy}>Retry</button></div>}
     {notice&&<div className="grok-notice">{notice}</div>}
     <Composer onSend={send} onStop={stop} busy={busy} onNotice={setNotice} initialDraft={editDraft||initialDraft} onInitialDraftConsumed={()=>{setEditDraft("");onInitialDraftConsumed?.();}} language={language} responseStyle={responseStyle} setResponseStyle={setResponseStyle} onSpeak={speakLatest}/>
-    {showScrollBottom&&<button className="grok-scroll-bottom" onClick={()=>bottomRef.current?.scrollIntoView({behavior:"smooth"})} aria-label="Scroll to latest message">↓ Latest</button>}\n    <div className="grok-footer">Chat history is stored only on this device</div>
+    {showScrollBottom&&<button className="grok-scroll-bottom" onClick={()=>bottomRef.current?.scrollIntoView({behavior:"smooth"})} aria-label="Scroll to latest message">↓ Latest</button>}
+    <div className="grok-footer">Chat history is stored only on this device</div>
   </section>;
 }
 
