@@ -23,6 +23,9 @@ as $function$
   where gm.user_id = (select auth.uid());
 $function$;
 
+-- Guarantee the helper bypasses guild_members RLS rather than re-entering it.
+alter function private.current_user_guild_ids() owner to postgres;
+
 -- SECURITY DEFINER functions are executable by PUBLIC by default.
 revoke all on function private.current_user_guild_ids() from public, anon, authenticated;
 grant execute on function private.current_user_guild_ids() to authenticated;
