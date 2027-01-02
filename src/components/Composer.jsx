@@ -5,11 +5,11 @@ import {startDeviceSpeech,stopDeviceSpeech} from "../lib/voice.js";
 
 export default function Composer({onSend,onStop,busy,onNotice,initialDraft,onInitialDraftConsumed,language="en",responseStyle="adaptive",setResponseStyle,onSpeak}){
  const [draft,setDraft]=useState("");const [listening,setListening]=useState(false);const [attachment,setAttachment]=useState(null);const [menuOpen,setMenuOpen]=useState(false);
- const cameraRef=useRef(null),galleryRef=useRef(null),filesRef=useRef(null),recognitionRef=useRef(null);
+ const cameraRef=useRef(null),galleryRef=useRef(null),filesRef=useRef(null),recognitionRef=useRef(null),speechBaseRef=useRef("");
  useEffect(()=>{if(initialDraft){setDraft(initialDraft);onInitialDraftConsumed?.();}},[initialDraft]);
  const send=()=>{if(busy||(!draft.trim()&&!attachment))return;onSend(draft.trim(),attachment?[attachment]:[]);setDraft("");setAttachment(null);[cameraRef,galleryRef,filesRef].forEach(ref=>{if(ref.current)ref.current.value="";});};
  const voice=async()=>{if(listening){try{await stopDeviceSpeech(recognitionRef.current);}catch{}setListening(false);return;}
-  try{recognitionRef.current=await startDeviceSpeech({language:({en:"en-IN",hi:"hi-IN",gu:"gu-IN",bn:"bn-IN"}[language]||"en-IN"),onText:text=>setDraft(current=>current?current+" "+text:text),onState:setListening,onError:onNotice});}catch(error){setListening(false);onNotice?.(error.message||"Microphone could not start.");}
+  try{speechBaseRef.current=draft.trim();recognitionRef.current=await startDeviceSpeech({language:({en:"en-IN",hi:"hi-IN",gu:"gu-IN",bn:"bn-IN"}[language]||"en-IN"),onText:text=>setDraft(speechBaseRef.current? speechBaseRef.current+" "+text : text),onState:setListening,onError:onNotice});}catch(error){setListening(false);onNotice?.(error.message||"Microphone could not start.");}
  };
  const chooseFile=async event=>{const file=event.target.files?.[0];if(!file)return;try{setAttachment(await readAttachment(file));}catch(error){onNotice?.(error.message);event.target.value="";}};
  return <div className="grok-composer-wrap">

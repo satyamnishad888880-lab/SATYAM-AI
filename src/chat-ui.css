@@ -68,3 +68,6 @@ body{background:var(--grok-bg)!important;color:var(--grok-text)!important}
 .grok-footer{padding:9px 0 12px;text-align:center;color:#59697d;font-size:9px;flex-shrink:0}
 @media(max-width:760px){.grok-sidebar{position:fixed!important;inset:0 auto 0 0;z-index:60;transform:translateX(-105%);transition:transform .2s}.grok-sidebar.open{transform:translateX(0)}.grok-chat{padding:0 13px}.grok-topbar{height:55px}.private-pill{display:none}.grok-home{padding:28px 0}.grok-suggestions{grid-template-columns:1fr}.grok-composer-wrap{padding-bottom:env(safe-area-inset-bottom,8px)}.grok-tool span{display:none}.grok-inline-key{font-size:10px}}
 @media(min-width:761px){.grok-sidebar .close-nav{display:none}}
+
+.grok-topbar-left{display:flex;align-items:center;gap:10px}.grok-menu-btn{display:none;width:36px;height:36px;place-items:center;border:1px solid var(--grok-line);border-radius:10px;background:#111821;color:#a9bacd}
+@media(max-width:760px){.grok-menu-btn{display:grid}.grok-topbar-left .grok-brand{gap:8px}}

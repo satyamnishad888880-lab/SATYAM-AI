@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowUp, AudioLines, Check, ChevronDown, Mic, Plus, Search, Send, Settings2, Volume2, X } from "lucide-react";
+import { ArrowUp, AudioLines, Check, ChevronDown, Menu, Mic, Plus, Search, Send, Settings2, Volume2, X } from "lucide-react";
 import Message from "./Message.jsx";
 import Composer from "./Composer.jsx";
 import { streamChat } from "../lib/api.js";
@@ -9,7 +9,7 @@ import { toApiError } from "../lib/errors.js";
 function makeId() { return globalThis.crypto?.randomUUID?.() || "chat-" + Date.now() + "-" + Math.random().toString(36).slice(2); }
 const SUGGESTIONS = ["Help me plan my day","Explain a difficult topic simply","Write something creative","Help me debug my code"];
 
-export default function Chat({ byokKey, responseStyle, setResponseStyle, voiceProfile, initialDraft, onInitialDraftConsumed, haptics, language="en", onOpenSettings, onNeedKey, queuedMessage, onQueuedMessageConsumed, resetToken=0, searchQuery="" }) {
+export default function Chat({ byokKey, responseStyle, setResponseStyle, voiceProfile, initialDraft, onInitialDraftConsumed, haptics, language="en", onOpenMenu, onOpenSettings, onNeedKey, queuedMessage, onQueuedMessageConsumed, resetToken=0, searchQuery="" }) {
   const [conversationId,setConversationId]=useState(makeId);
   const [messages,setMessages]=useState([]);
   const [busy,setBusy]=useState(false);
@@ -70,14 +70,14 @@ export default function Chat({ byokKey, responseStyle, setResponseStyle, voicePr
 
   return <section className="grok-chat">
     <header className="grok-topbar">
-      <div className="grok-brand"><span className="satyam-mark"><AudioLines size={22}/></span><span>SATYAM <i>AI</i></span></div>
+      <div className="grok-topbar-left"><button className="grok-menu-btn" onClick={onOpenMenu} aria-label="Open navigation"><Menu size={19}/></button><div className="grok-brand"><span className="satyam-mark"><AudioLines size={22}/></span><span>SATYAM <i>AI</i></span></div></div>
       <div className="grok-top-actions"><span className="private-pill">PRIVATE SESSION</span><button className="grok-icon-btn" onClick={onOpenSettings} aria-label="Settings"><Settings2 size={18}/></button></div>
     </header>
     <div className="grok-scroll">
       {messages.length===0&&!searchQuery?<div className="grok-home">
         <div className="grok-home-logo"><div className="satyam-orb"><AudioLines size={46}/></div><span>SATYAM <i>AI</i></span></div>
-        <h1>{byokKey?"What can I help with?":"Namaste. Main SATYAM AI hoon."}</h1>
-        <p>{byokKey?"Your private AI workspace is ready. Ask me anything.":"Apni Gemini API key save karke chat shuru karein."}</p>
+        <h1>{byokKey?"What can I help with?":"Namaste, main SATYAM AI hoon."}</h1>
+        <p>{byokKey?"Your private AI workspace is ready. Ask me anything.":"Chat shuru karne ke liye apni Gemini key daal do."}</p>
         {!byokKey&&<div className="grok-key-prompt"><p>Bhai, pehle apni Gemini API key daal do 🔑 Settings mein jaakar paste karo, phir baat karte hain!</p><button onClick={onOpenSettings}>Add key <ArrowUp size={15}/></button><a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Get a Gemini API key ↗</a></div>}
         <div className="grok-suggestions">{SUGGESTIONS.map(item=><button key={item} onClick={()=>send(item)}>{item}<ArrowUp size={14}/></button>)}</div>
       </div>:<div className="grok-messages" aria-live="polite">

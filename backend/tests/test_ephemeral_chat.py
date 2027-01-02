@@ -25,6 +25,8 @@ def test_chat_stream_is_authenticated_and_ephemeral(monkeypatch):
   payload={"conversation_id":str(uuid4()),"message":"ephemeral hello","attachments":[],"response_style":"concise"}
   response=client.post("/api/v1/chat/stream",json=payload)
   assert response.status_code==200 and "echo: ephemeral hello [concise]" in response.text and "[DONE]" in response.text
+  assert "event: delta\ndata:" in response.text and "event: done\ndata:" in response.text
+  assert "\\\\n" not in response.text
   assert received[-1]=={"key":None,"attachments":[]}
   byok=client.post("/api/v1/chat/stream",json=payload,headers={"X-Satyam-Provider-Key":"test-byok-secret"})
   assert byok.status_code==200 and received[-1]["key"]=="test-byok-secret"

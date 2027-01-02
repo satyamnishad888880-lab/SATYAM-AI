@@ -50,11 +50,18 @@ async def stream_completion(message,response_style="adaptive",api_key=None,attac
   async with client.stream("POST",url,headers={"Authorization":f"Bearer {key}"},json=payload) as response:
    if response.is_error:
     status=response.status_code
-    try: body=response.json()
-    except Exception: body={}
+    try:
+     raw=await response.aread()
+     body=json.loads(raw.decode("utf-8","replace"))
+    except Exception:
+     body={}
+    error=body.get("error",{}) if isinstance(body,dict) else {}
+    provider_code=(error.get("code") or error.get("status")) if isinstance(error,dict) else None
     invalid=_is_invalid_key(status,body)
-    logger.warning("LLM provider HTTP failure status=%s invalid_key=%s",status,invalid)
-    raise ProviderFailure(status_code=status,invalid_key=invalid)
+    logger.warning("LLM provider HTTP failure status=%s invalid_key=%s provider_code=%s",
+                   status,invalid,str(provider_code)[:80] if provider_code else "unspecified")
+    raise ProviderFailure(status_code=status,invalid_key=invalid,
+                          provider_code=str(provider_code)[:80] if provider_code else None)
    async for line in response.aiter_lines():
     if not line.startswith("data:"):continue
     raw=line[5:].strip()

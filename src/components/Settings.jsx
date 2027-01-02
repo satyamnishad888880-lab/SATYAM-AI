@@ -40,6 +40,18 @@ export default function Settings({ user, byokKey, setByokKey, responseStyle, set
     </div>
     {logoutError && <div className="auth-alert" role="alert">{logoutError}</div>}
 
+    <div className="settings-section-title settings-provider-title"><div><div className="eyebrow">PROVIDER CREDENTIAL</div><h2>Gemini API key</h2></div><span className="settings-section-icon"><KeyRound size={18}/></span></div>
+    <div className="settings-card">
+      <div className="settings-card-heading"><div><div className="eyebrow">{t(appLanguage,"optionalKey")}</div><h2>{t(appLanguage,"providerApi")}</h2></div><span className={byokKey?"settings-status active":"settings-status"}>{byokKey ? t(appLanguage,"savedDevice") : t(appLanguage,"notConfigured")}</span></div>
+      <p className="settings-description">Your key is stored on this device and sent only in the provider header for your chat requests. Do not share it.</p>
+      <label className="key-input-label" htmlFor="settings-api-key">Gemini API key</label>
+      <div className="key-input-row"><input id="settings-api-key" className="key-input" type={revealed?"text":"password"} autoComplete="off" spellCheck="false" value={revealed?draft:(byokKey?"••••••••":"")} placeholder={t(appLanguage,"noKey")} onFocus={()=>{if(!revealed)setDraft(byokKey||"");}} onChange={event=>setDraft(event.target.value)} readOnly={!revealed}/>
+        <button className="key-reveal-btn" type="button" onClick={()=>{setDraft(byokKey||"");setRevealed(value=>!value);}} aria-label={revealed?t(appLanguage,"hideKey"):t(appLanguage,"revealKey")}>{revealed?<EyeOff size={16}/>:<Eye size={16}/>}</button></div>
+      <div className="key-security-note"><ShieldCheck size={14}/> {t(appLanguage,"masked")}</div>
+      <div className="settings-actions"><button className="secondary-btn" onClick={clear} disabled={!byokKey}><Trash2 size={14}/> {t(appLanguage,"clearRevoke")}</button><button className="primary-btn" onClick={save} disabled={!revealed||!draft.trim()}>{t(appLanguage,"saveKey")}</button></div>
+      <p className="settings-warning">{t(appLanguage,"storageWarning")}</p><a className="grok-get-key" href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Get a Gemini API key ↗</a>
+    </div>
+
     <div className="settings-section-title"><div><div className="eyebrow">{t(appLanguage,"display")}</div><h2>{t(appLanguage,"appearance")}</h2></div><span className="settings-section-icon"><Sun size={18}/></span></div>
     <div className="settings-card">
       <p className="settings-description">{t(appLanguage,"appearanceDesc")}</p>
@@ -79,18 +91,6 @@ export default function Settings({ user, byokKey, setByokKey, responseStyle, set
     <div className="settings-card">
       <p className="settings-description">{t(appLanguage,"skillsDesc")}</p>
       <div className="skill-grid">{BUILT_IN_SKILLS.map((skill,index)=>{const icons=[FileType,FileText,Presentation,FileSpreadsheet,Sparkles];const Icon=icons[index]||Sparkles;return <article className="skill-card" key={skill.id}><div className="skill-card-top"><span className="skill-icon"><Icon size={18}/></span><small>{skill.tag}</small></div><h3>{skill.title}</h3><p>{skill.description}</p><button className="skill-use-btn" onClick={()=>{onUseSkill(skill.prompt);onHaptic?.();}}>{t(appLanguage,"useInChat")} <span>→</span></button></article>;})}</div>
-    </div>
-
-    <div className="settings-section-title settings-provider-title"><div><div className="eyebrow">PROVIDER CREDENTIAL</div><h2>Gemini API key</h2></div><span className="settings-section-icon"><KeyRound size={18}/></span></div>
-    <div className="settings-card">
-      <div className="settings-card-heading"><div><div className="eyebrow">{t(appLanguage,"optionalKey")}</div><h2>{t(appLanguage,"providerApi")}</h2></div><span className={byokKey?"settings-status active":"settings-status"}>{byokKey ? t(appLanguage,"savedDevice") : t(appLanguage,"notConfigured")}</span></div>
-      <p className="settings-description">Your key is stored on this device and sent only in the provider header for your chat requests. Do not share it.</p>
-      <label className="key-input-label" htmlFor="settings-api-key">Gemini API key</label>
-      <div className="key-input-row"><input id="settings-api-key" className="key-input" type={revealed?"text":"password"} autoComplete="off" spellCheck="false" value={revealed?draft:(byokKey?"••••••••":"")} placeholder={t(appLanguage,"noKey")} onFocus={()=>{if(!revealed)setDraft(byokKey||"");}} onChange={event=>setDraft(event.target.value)} readOnly={!revealed}/>
-        <button className="key-reveal-btn" type="button" onClick={()=>{setDraft(byokKey||"");setRevealed(value=>!value);}} aria-label={revealed?t(appLanguage,"hideKey"):t(appLanguage,"revealKey")}>{revealed?<EyeOff size={16}/>:<Eye size={16}/>}</button></div>
-      <div className="key-security-note"><ShieldCheck size={14}/> {t(appLanguage,"masked")}</div>
-      <div className="settings-actions"><button className="secondary-btn" onClick={clear} disabled={!byokKey}><Trash2 size={14}/> {t(appLanguage,"clearRevoke")}</button><button className="primary-btn" onClick={save} disabled={!revealed||!draft.trim()}>{t(appLanguage,"saveKey")}</button></div>
-      <p className="settings-warning">{t(appLanguage,"storageWarning")}</p><a className="grok-get-key" href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Get a Gemini API key ↗</a>
     </div>
 
     <div className="settings-section-title"><div><div className="eyebrow">{t(appLanguage,"privacyData")}</div><h2>{t(appLanguage,"dataHistory")}</h2></div><span className="settings-section-icon"><History size={18}/></span></div>
