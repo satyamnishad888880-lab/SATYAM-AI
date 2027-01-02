@@ -58,7 +58,7 @@ async function authorizedStreamRequest({ url, body, signal, apiKey }) {
 }
 
 export async function* streamChat({
-  conversationId, message, attachments = [], responseStyle = "adaptive", apiKey, signal
+  conversationId, message, attachments = [], responseStyle = "adaptive", customInstructions = "", apiKey, signal
 }) {
   if (!API_BASE) {
     recordSafeFailure({ type: "startup.failure", check: "api.config", error: Object.assign(new Error("Missing configuration"), { name: "ConfigError" }) });
@@ -69,7 +69,7 @@ export async function* streamChat({
   try {
     response = await authorizedStreamRequest({
       url: API_BASE + "/api/v1/chat/stream",
-      body: { conversation_id: conversationId, message, attachments, response_style: responseStyle },
+      body: { conversation_id: conversationId, message, attachments, response_style: responseStyle, custom_instructions: customInstructions },
       apiKey,
       signal
     });
