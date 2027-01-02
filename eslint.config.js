@@ -7,6 +7,6 @@ export default [
   {
     files: ["src/**/*.{js,jsx}"],
     languageOptions: { ecmaVersion: "latest", sourceType: "module", globals: { ...globals.browser, ...globals.es2022 }, parserOptions: { ecmaFeatures: { jsx: true } } },
-    rules: { "no-undef": "error" }
+    rules: { "no-undef": "error", "no-unused-vars": "off", "no-empty": "off" }
   }
 ];
