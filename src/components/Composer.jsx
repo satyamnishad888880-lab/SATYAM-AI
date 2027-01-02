@@ -27,7 +27,7 @@ export default function Composer({onSend,onStop,busy,onNotice,initialDraft,onIni
    <textarea value={draft} onChange={event=>setDraft(event.target.value)} onKeyDown={event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();send();}}} placeholder="Message SATYAM…" aria-label="Message SATYAM"/>
    <div className="grok-composer-bottom">
     <div className="grok-bottom-left"><button className={listening?"grok-tool active":"grok-tool"} onClick={voice} aria-label={listening?"Stop microphone":"Start microphone"}><Mic size={17}/><span>{listening?"Listening":"Mic"}</span></button><button className="grok-tool" onClick={onSpeak} aria-label="Speak latest answer"><Volume2 size={17}/><span>Speak</span></button></div>
-    {busy?<button className="grok-send stop" onClick={onStop}><Square size={14}/></button>:<button className="grok-send" onClick={send} disabled={!draft.trim()&&!attachment}><Send size={17}/></button>}
+    {busy?<button className="grok-send stop" onClick={onStop} aria-label="Stop generating"><Square size={14}/></button>:(draft.trim()||attachment)?<button className="grok-send" onClick={send} aria-label="Send message"><Send size={17}/></button>:null}
    </div>
   </div>
   <input ref={cameraRef} type="file" hidden accept="image/jpeg,image/png,image/webp" capture="environment" onChange={chooseFile}/>

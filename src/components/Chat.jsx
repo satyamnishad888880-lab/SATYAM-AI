@@ -63,7 +63,7 @@ export default function Chat({ byokKey, responseStyle, setResponseStyle, voicePr
   },[byokKey,queuedMessage]);
 
   useEffect(()=>{if(initialDraft){send(initialDraft,[]);onInitialDraftConsumed?.();}},[initialDraft]);
-  const retry=()=>{if(lastRequest&&!busy){setMessages(current=>current.filter(item=>item.id!==lastRequest.assistantId));runRequest({...lastRequest,assistantId:makeId()});}};
+  const retryFor=assistantId=>{if(!busy&&lastRequest){const replacementId=makeId();setMessages(current=>{const index=current.findIndex(item=>item.id===assistantId);if(index<0)return current;return [...current.slice(0,index),...current.slice(index+1)];});runRequest({...lastRequest,assistantId:replacementId});}};
   const speakLatest=async()=>{const latest=[...messages].reverse().find(item=>item.role==="assistant"&&item.content);if(!latest)return;try{const ok=await speakText(latest.content,{voiceProfile});if(!ok)setNotice("Speech output is not available on this device.");}catch{setNotice("Could not start device speech output.");}};
   const stop=()=>abortRef.current?.abort();
   const visibleMessages=searchQuery?messages.filter(item=>item.content?.toLowerCase().includes(searchQuery.toLowerCase())):messages;
@@ -82,12 +82,12 @@ export default function Chat({ byokKey, responseStyle, setResponseStyle, voicePr
         <div className="grok-suggestions">{SUGGESTIONS.map(item=><button key={item} onClick={()=>send(item)}>{item}<ArrowUp size={14}/></button>)}</div>
       </div>:<div className="grok-messages" aria-live="polite">
         {searchQuery&&<div className="grok-search-note"><Search size={14}/> Search results in this chat · {visibleMessages.length}</div>}
-        {visibleMessages.map(item=><Message key={item.id} message={item}/>)}
+        {visibleMessages.map(item=><Message key={item.id} message={item} onRetry={()=>retryFor(item.id)} onSpeak={text=>speakText(text,{voiceProfile})}/>)}
         <div ref={bottomRef}/>
       </div>}
     </div>
     {messages.length>0&&!byokKey&&<div className="grok-inline-key"><span>Bhai, pehle apni Gemini API key daal do 🔑 Settings mein jaakar paste karo, phir baat karte hain!</span><button onClick={onOpenSettings}>Add key</button><a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Get key ↗</a></div>}
-    {error&&<div className="grok-error" role="alert"><span>{error.message}</span><button onClick={retry} disabled={!error.retryable||busy}>Retry</button></div>}
+    {error&&<div className="grok-error" role="alert"><span>{error.message}</span><button onClick={()=>lastRequest&&retryFor(lastRequest.assistantId)} disabled={!lastRequest||busy}>Retry</button></div>}
     {notice&&<div className="grok-notice">{notice}</div>}
     <Composer onSend={send} onStop={stop} busy={busy} onNotice={setNotice} initialDraft={initialDraft} onInitialDraftConsumed={onInitialDraftConsumed} language={language} responseStyle={responseStyle} setResponseStyle={setResponseStyle} onSpeak={speakLatest}/>
     <div className="grok-footer">Chats are temporary · Not saved to history</div>

@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { AudioLines, Copy, Check } from "lucide-react";
+import { AudioLines, Copy, Check, RotateCcw, Volume2 } from "lucide-react";
 
 function renderContent(content) {
-  const chunks = String(content || "").split(/```([\w+-]*)\n([\s\S]*?)```/g);
+  const chunks = String(content || "").split(/```([\\w+-]*)\\n([\\s\\S]*?)```/g);
   const output = [];
   for (let i = 0; i < chunks.length; i++) {
     if (i % 3 === 0) {
@@ -20,23 +20,27 @@ function CodeSnippet({ language, code }) {
   const copy = async () => {
     try { await navigator.clipboard.writeText(code); setCopied(true); setTimeout(() => setCopied(false), 1200); } catch {}
   };
-  return <div className="code-snippet"><div><span>{language || "CODE"}</span><button onClick={copy}>{copied ? <Check size={12}/> : <Copy size={12}/>} {copied ? "Copied" : "Copy code"}</button></div><pre><code>{code.replace(/\n$/, "")}</code></pre></div>;
+  return <div className="code-snippet"><div><span>{language || "CODE"}</span><button onClick={copy}>{copied ? <Check size={12}/> : <Copy size={12}/>} {copied ? "Copied" : "Copy code"}</button></div><pre><code>{code.replace(/\\n$/, "")}</code></pre></div>;
 }
 
-export default function Message({ message }) {
+export default function Message({ message, onRetry, onSpeak }) {
   const [copied, setCopied] = useState(false);
   const isAssistant = message.role === "assistant";
   const copy = async () => {
     try { await navigator.clipboard.writeText(message.content || ""); setCopied(true); setTimeout(() => setCopied(false), 1200); } catch {}
   };
+  const speak = async () => { if (message.content) { try { await onSpeak?.(message.content); } catch {} } };
   return <div className={`message-row ${message.role}`}>
-    <div className="message-avatar">{isAssistant ? <AudioLines size={17}/> : "S"}</div>
+    {isAssistant && <div className="message-avatar"><AudioLines size={16}/></div>}
     <div className="message-body">
-      <div className="message-meta"><span className="message-author">{isAssistant ? "SATYAM" : "YOU"}</span>
-        {isAssistant && message.content && <button className="tiny-action" onClick={copy} aria-label="Copy message">{copied ? <Check size={13}/> : <Copy size={13}/>}</button>}
-      </div>
-      {message.content ? renderContent(message.content) : message.streaming ? <p className="message-content">Thinking…</p> : null}
+      {isAssistant ? <div className="message-meta"><span className="message-author">SATYAM</span></div> : null}
+      {message.content ? renderContent(message.content) : message.streaming ? <p className="message-content thinking-label">Thinking<span className="thinking-dots"><i/><i/><i/></span></p> : null}
       {message.streaming && <span className="stream-cursor" aria-label="Generating"/>}
+      {isAssistant && !message.streaming && message.content && <div className="message-actions">
+        <button className="tiny-action" onClick={copy} aria-label="Copy reply" title="Copy">{copied ? <Check size={15}/> : <Copy size={15}/>}</button>
+        <button className="tiny-action" onClick={onRetry} aria-label="Retry reply" title="Retry"><RotateCcw size={15}/></button>
+        <button className="tiny-action" onClick={speak} aria-label="Speak reply" title="Speak"><Volume2 size={15}/></button>
+      </div>}
     </div>
   </div>;
 }
