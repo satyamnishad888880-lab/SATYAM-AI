@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feature/android-capacitor-apk-v1
+      - fix/chat-ui
   workflow_dispatch:
 
 permissions:
@@ -31,7 +32,7 @@ jobs:
           VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL || vars.VITE_API_BASE_URL }}
         run: npm run check:android-env
       - name: Install dependencies
-        run: npm install
+        run: npm install --no-audit --no-fund
       - name: Build web assets
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || vars.VITE_SUPABASE_URL }}
