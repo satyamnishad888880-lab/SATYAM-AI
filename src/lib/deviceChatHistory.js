@@ -26,5 +26,5 @@ export function saveDeviceChats(userId, chats) {
 
 export function makeChatTitle(messages) {
   const first = messages.find(message => message.role === "user" && message.content.trim());
-  return (first?.content || "New chat").replace(/\s+/g, " ").slice(0, 54);
+  return (first?.content || "New chat").replace(/\s+/g, " ").trim().slice(0, 54);
 }
